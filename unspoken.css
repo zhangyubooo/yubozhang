@@ -1,0 +1,54 @@
+/* ============================================================
+   unspoken.css — only what unspoken.html adds.
+   Everything else on that page comes from style.css (About layout)
+   and ask-yubo.css (⑩ the project-page rules).
+
+   Design notes
+   - The app is black, the site is white. The recording sits on the
+     site's light-grey fill so the phone screen reads as an object on
+     the page instead of a black hole in it.
+   - The three screenshots are portrait, so they share one row.
+   - Same rules as the rest of the site: no shadow, no added colour.
+   ============================================================ */
+
+/* The looping recording, same 3:2 frame as the cover on the home page */
+.un-cover {
+  margin: var(--s-4) 0 0;
+  max-width: 56rem;
+}
+
+.un-cover video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--cover-ratio);
+  background: var(--c-fill);
+}
+
+/* Three phone screenshots side by side */
+.un-shots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gutter);
+  margin: var(--s-4) 0 0;
+  max-width: 56rem;
+}
+
+.un-shots img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.un-cover figcaption,
+.un-shots figcaption {
+  margin-top: var(--s-2);
+  max-width: 60ch;
+  font-size: var(--t-sm);
+  color: var(--c-muted);
+}
+
+.un-shots figcaption { grid-column: 1 / -1; margin-top: 0; }
+
+.un-cover + .ask-page__lead,
+.un-shots + .ask-page__lead { margin-top: var(--s-5); }

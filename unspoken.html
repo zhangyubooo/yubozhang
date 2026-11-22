@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unspoken — a tarot drawing app for iPhone, by Yubo Zhang</title>
+  <meta name="description" content="Unspoken is an iPhone app for drawing tarot cards the way you would with a real deck: turn a ring of 78 cards, pull as many as you want, and flip them together. Built with React Native and Expo; every card face is drawn in code.">
+  <link rel="canonical" href="https://zhangyubooo.github.io/unspoken.html">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="ask-yubo.css">   <!-- chat widget + the project-page rules this page reuses -->
+  <link rel="stylesheet" href="unspoken.css">   <!-- only the recording and the screenshot row -->
+</head>
+
+<!-- Project page for Unspoken (15-113 HW10). Same layout as designer-lens.html:
+     the About page structure (page-about, .about, .entries) plus the
+     .ask-page__* rules from ask-yubo.css. -->
+<body class="page-about">
+
+<header class="nav is-visible">
+  <nav aria-label="Main navigation">
+    <a class="nav__name" href="index.html#intro">Yubo Zhang</a>
+    <ul class="nav__links">
+      <li><a href="about.html">About</a></li>
+      <li><a href="play.html">Play</a></li>
+      <li><a href="mailto:yubozhang1224@outlook.com">Contact me</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main class="about ask-page">
+
+  <h1 class="about__heading">Unspoken</h1>
+  <p class="ask-page__tags">Mobile App · React Native + Expo · 2026</p>
+
+  <section>
+    <p class="ask-page__lead">
+      A tarot drawing app for iPhone. You hold a question in your mind, turn a
+      ring of 78 face-down cards with your thumb, pull out as many as you want,
+      and flip them together. There is no text box and no interpretation, only
+      the cards.
+    </p>
+    <p class="ask-page__lead">
+      My friends and I draw tarot cards for fun all the time, but none of us
+      carries a physical deck around. I wanted something on my phone that keeps
+      the feeling of handling real cards.
+    </p>
+  </section>
+
+  <section>
+    <h2>A ring you turn with your thumb</h2>
+    <p class="ask-page__lead">
+      The deck is a full circle centred on the bottom-right corner of the
+      screen, so a quarter of it is visible. Drag to rotate it, flick and it
+      keeps spinning. Tap a card and it flies to the top; tap it again and it
+      flies back to its own place. Draw one to twelve, then reveal.
+    </p>
+    <!-- Screen recording from my phone (22 Nov 2026). Expo Go's developer
+         button in the top-right corner is covered in this clip, and the status-bar
+         strip I cropped off is filled back in as blank screen. -->
+    <figure class="un-cover">
+      <video src="videos/unspoken-cover.mp4"
+             poster="images/unspoken-poster.jpg"
+             width="1200" height="800"
+             muted loop playsinline data-autoplay
+             aria-label="Screen recording of Unspoken: three cards are pulled from the ring one by one, the ring leaves, and the cards flip to show The Devil reversed, The Sun reversed and The Star"></video>
+      <figcaption>Three cards pulled from the ring, then flipped in order.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Seventy-eight faces, drawn in code</h2>
+    <p class="ask-page__lead">
+      There are no image files for the cards. Each face is reduced to the one
+      symbol that card is known for, drawn as vector lines: off-white card,
+      black ink, a single gold element, the name at the bottom. A reversed card
+      is the whole card turned upside down, as it would be on a table. The back
+      looks the same either way up, so nothing gives a card away before it
+      flips.
+    </p>
+    <!-- Stills from a second recording on the same day. I had cropped the status bar
+         off both recordings; that strip is filled back in as blank screen so the
+         layout sits where it does on the phone. Nothing else is retouched. -->
+    <figure class="un-shots">
+      <img src="images/unspoken-ring.jpg" width="660" height="1434" loading="lazy"
+           alt="The draw screen: two face-down cards numbered 1 and 2 in the tray, the counter 2 / 12, the fan of cards curving around the bottom-right corner, and REVEAL in gold">
+      <img src="images/unspoken-spread-4.jpg" width="660" height="1434" loading="lazy"
+           alt="A four-card spread: The Sun, The Tower reversed, Two of Swords, and Eight of Cups reversed, each numbered in gold">
+      <img src="images/unspoken-spread-6.jpg" width="660" height="1434" loading="lazy"
+           alt="A six-card spread: Ten of Pentacles, The Lovers, Seven of Swords, Six of Swords reversed, Nine of Wands and Three of Wands">
+      <figcaption>Running in Expo Go on my iPhone 16 Pro Max. The blue button in the corner is Expo Go's developer menu, not part of the app.</figcaption>
+    </figure>
+    <p class="ask-page__lead">
+      Every reading is saved on the phone when it is revealed. A history screen
+      lists them, and any one can be opened again as the same spread.
+    </p>
+  </section>
+
+  <section>
+    <h2>How it was built</h2>
+    <p class="ask-page__lead">
+      The interaction design is mine. I wrote it down as a specification with
+      thirty acceptance criteria before any code existed, and an AI agent built
+      the whole app from that document in one pass. A second agent, which had
+      not seen the build, reviewed the code against the specification. Then I
+      fixed what the review found and what I found by using it on my phone.
+    </p>
+    <p class="ask-page__flow">
+      Specification → agent build → independent review → fixes → polish
+    </p>
+  </section>
+
+  <section>
+    <h2>What I learned</h2>
+    <ul class="entries">
+      <li class="entry">
+        <span class="entry__title">Passing isn't looking right</span>
+        <span class="entry__meta">The review passed all thirty criteria, and the cards were still visibly pixelated on the phone. My criteria described behaviour; none of them described how sharp a card should be.</span>
+      </li>
+      <li class="entry">
+        <span class="entry__title">A ring has a seam</span>
+        <span class="entry__meta">If every card overlaps the one before it, a closed circle has to break that rule somewhere. The fix was not to remove the seam but to keep it in the part of the ring that is off screen.</span>
+      </li>
+      <li class="entry">
+        <span class="entry__title">The faces came out right first</span>
+        <span class="entry__meta">I expected the card designs to need the most rounds. Written as plain geometry in the specification, they were what I wanted the first time they were drawn.</span>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Code</h2>
+    <ul class="entries">
+      <li class="entry">
+        <span class="entry__title">
+          <a href="https://github.com/zhangyubooo/hw10-app" target="_blank" rel="noopener">Unspoken on GitHub ↗</a>
+        </span>
+        <span class="entry__meta">The Expo project, the specification, the review as the second agent wrote it, and a README on what I fixed and what I chose not to</span>
+      </li>
+      <li class="entry">
+        <span class="entry__title">
+          <a href="https://drive.google.com/drive/folders/1-7L_vUfeA-glpo-V3WcM-YlmzlyqPWGn?usp=sharing" target="_blank" rel="noopener">Demo video ↗</a>
+        </span>
+        <span class="entry__meta">A two-minute walkthrough on my phone, including closing the app and finding the readings still there</span>
+      </li>
+    </ul>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p>
+    Built with Claude as a coding partner — the key prompts are in the
+    <a href="https://github.com/zhangyubooo/hw10-app/blob/main/prompt_log.md"
+       target="_blank" rel="noopener">prompt log ↗</a>
+  </p>
+  <p>© 2026 Yubo Zhang</p>
+</footer>
+
+<script src="script.js"></script>
+<script src="ask-yubo.js"></script>   <!-- builds the floating chat button + panel -->
+</body>
+</html>
