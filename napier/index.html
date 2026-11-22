@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ask Napier · the last portrait · Making Calculation Visible</title>
-  <meta name="description" content="A prototype of the last station of Making Calculation Visible, an exhibit on John Napier's Rabdologia at CMU's Posner Center: point at a question rod, or raise your hand and ask aloud, and Napier writes back beside his 1616 portrait.">
+  <meta name="description" content="A prototype of the last station of Making Calculation Visible, an exhibit on John Napier's Rabdologia at CMU's Posner Center: his 1616 portrait projected on one wall and the conversation on the other; point at a question rod, or raise your hand and ask aloud.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Gelasio:ital@0;1&display=swap" rel="stylesheet">
@@ -12,27 +12,20 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <!-- The station, drawn at 1920 × 1080 design units and scaled to fit.
-       In the gallery this is projected on a wall, with a camera and a microphone above it.
-       On a computer, the webcam and microphone stand in for them. -->
+  <!-- The station, drawn at 1920 × 1080 design units and scaled to fit. In the gallery it is
+       two projections on the two walls of a corner: the main wall (left here) with the portrait
+       and three question rods, and a narrower side wall (right) with the conversation.
+       A camera and a microphone sit above the main wall. On a computer, the webcam and
+       microphone stand in for them. -->
   <main class="stage" id="stage">
 
-    <!-- ① The question rods (left): point at one and hold to ask it -->
-    <section class="rods" aria-labelledby="rods-label">
-      <p class="kicker" id="rods-label">QUESTION RODS</p>
-      <ol class="tray" id="tray"></ol>
-      <p class="rods__hint"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="11.5" width="11.5" height="10" rx="4.2"/><rect x="7.6" y="2.2" width="2.7" height="11" rx="1.35"/><rect x="3.4" y="12.6" width="2.4" height="6" rx="1.2" transform="rotate(-38 4.6 15.6)"/></svg> Point at a rod and hold</p>
+    <!-- ① Main wall: the portrait, and three rods with what you might ask next -->
+    <section class="wall wall--main" aria-label="Main wall: Napier's portrait">
+      <header class="main__head">
+        <p class="kicker">ASK NAPIER</p>
+        <p class="main__name">John Napier<br>of Merchiston<br>1550–1617</p>
+      </header>
 
-      <!-- What the camera sees: so visitors know their hands are being read -->
-      <figure class="eye" id="eye">
-        <video class="eye__video" id="eye-video" playsinline muted></video>
-        <canvas class="eye__bones" id="eye-bones" width="320" height="180"></canvas>
-        <figcaption class="eye__caption" id="eye-caption">The camera only looks for hands. Nothing is kept but the question you ask.</figcaption>
-      </figure>
-    </section>
-
-    <!-- ② The portrait (centre) -->
-    <section class="station" aria-label="Portrait of John Napier">
       <figure class="frame" id="frame">
         <div class="portrait">
           <img class="portrait__img" src="images/napier-portrait.jpg"
@@ -40,18 +33,6 @@
           <div class="portrait__candle" aria-hidden="true"></div>
         </div>
       </figure>
-      <p class="plaque">JOHN NAPIER OF MERCHISTON <span>·</span> 1550–1617</p>
-    </section>
-
-    <!-- ③ The conversation (right) -->
-    <section class="talk" aria-labelledby="title">
-      <header class="talk__head">
-        <p class="kicker">THE LAST PORTRAIT</p>
-        <h1 class="talk__title" id="title">Ask Napier</h1>
-        <p class="status" id="status" aria-live="polite">Waking the portrait…</p>
-      </header>
-
-      <div class="log" id="log" aria-live="polite" aria-relevant="additions"></div>
 
       <!-- Raise a hand to speak: what Napier is doing with your voice -->
       <div class="ear" id="ear" data-state="ready" aria-live="polite">
@@ -59,6 +40,22 @@
         <p class="ear__text" id="ear-text">Raise your hand and ask your own question aloud</p>
         <canvas class="ear__wave" id="ear-wave" width="300" height="60" aria-hidden="true"></canvas>
       </div>
+
+      <section class="rods" aria-labelledby="rods-label">
+        <p class="visually-hidden" id="rods-label">Questions you might ask next</p>
+        <ol class="tray" id="tray"></ol>
+        <p class="rods__hint"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="11.5" width="11.5" height="10" rx="4.2"/><rect x="7.6" y="2.2" width="2.7" height="11" rx="1.35"/><rect x="3.4" y="12.6" width="2.4" height="6" rx="1.2" transform="rotate(-38 4.6 15.6)"/></svg> Point at a rod and hold to ask it</p>
+      </section>
+    </section>
+
+    <!-- ② Side wall: the conversation -->
+    <section class="wall wall--side" aria-label="Side wall: the conversation">
+      <header class="side__head">
+        <p class="kicker">THE CONVERSATION</p>
+        <p class="status" id="status" aria-live="polite">Waking the portrait…</p>
+      </header>
+
+      <div class="log" id="log" aria-live="polite" aria-relevant="additions"></div>
 
       <!-- Prototype only, for testing without a camera: "/" opens a typing line -->
       <form class="pen" id="pen" autocomplete="off" hidden>
@@ -69,6 +66,12 @@
         <span class="pen__count" id="pen-count" aria-hidden="true"></span>
       </form>
 
+      <!-- What the camera sees: so visitors know their hands are being read -->
+      <figure class="eye" id="eye">
+        <video class="eye__video" id="eye-video" playsinline muted></video>
+        <canvas class="eye__bones" id="eye-bones" width="320" height="180"></canvas>
+        <figcaption class="eye__caption" id="eye-caption">The camera only looks for hands. Nothing is kept but the question you ask.</figcaption>
+      </figure>
     </section>
 
     <!-- Where a pointing finger is aiming -->

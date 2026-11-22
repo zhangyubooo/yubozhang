@@ -12,13 +12,16 @@ A prototype of the last station of *Making Calculation Visible*, my exhibit desi
 Napier's *Rabdologia* (1617) for CMU's Posner Center (51-265 Environments Studio, fall 2026).
 
 After visitors have seen the real rods, used the rod stations, the promptuary wall and the
-location-arithmetic floor, they reach Napier's 1616 portrait, projected on the wall of the south
-waiting area. Six question rods are projected to its left, the conversation to its right. A camera
+location-arithmetic floor, they reach a corner of the south waiting area where Napier is
+projected on two walls. The **main wall** shows his 1616 portrait with three long question rods
+beneath it; the narrower **side wall** shows the conversation. A camera above the main wall
 watches for hands and a microphone listens. Nothing to touch:
 
 - **Point at a rod and hold** for a second: Napier answers that rod's question.
 - **Raise your hand and ask aloud**, then lower it: what you said is written down, shown, and
   Napier answers it.
+- After every answer the three rods change to **questions Napier suggests asking next**, so the
+  rods lead the visitor further into the conversation.
 
 Napier writes back, letter by letter, and the conversation builds up beside the painting like an
 exchange of letters.
@@ -51,7 +54,7 @@ The little camera view under the rods shows the hands being read (orange when a 
 recognised). Video is read in the browser and never leaves the computer; only the spoken question
 is sent, to be written down, and the recording is not kept.
 
-**Testing without a camera** (not shown to visitors): **1–6** ask a rod, **hold Space** to speak,
+**Testing without a camera** (not shown to visitors): **1–3** ask a rod, **hold Space** to speak,
 **/** to type a question, **Esc** starts over, **V** makes Napier read his answers aloud
 (`?voice=1` turns that on from the start; off by default so the station doesn't fill the hall
 with sound).
@@ -63,7 +66,8 @@ mouse pointer and the link back, and pings the backend every 10 minutes. The pag
 
 ## In the gallery (the station as designed)
 
-- Projector on the wall of the south-waiting-area corner, beside the location-arithmetic projection.
+- Two ultra-short-throw projectors on the two walls of the south-waiting-area corner, beside the
+  location-arithmetic projection: the main wall (96″ × 60″) and the side wall (56″ × 60″).
 - A webcam (wide angle, 1080p) above or below the projection, aimed at where a visitor stands,
   about 1.5–2.5 m away; the hands should be lit from the front.
 - A directional microphone above the standing spot, so the hallway is quieter than the visitor.
@@ -71,9 +75,17 @@ mouse pointer and the link back, and pings the backend every 10 minutes. The pag
   around it.
 - A floor mark showing where to stand.
 
-## The six question rods
+## The question rods
 
-| Rod (key for testing) | Question |
+The page is laid out as the two walls: the main wall (left, 1200 units) and the side wall
+(right, 720 units), about the 96″ : 56″ of the real walls, on pure black.
+
+The rods start with three of six prepared questions (1, 3 and 5 below). After each answer, Napier
+also proposes three short follow-up questions (the backend's `next`), and those replace the rods;
+if he proposes fewer, or the connection is down, the rods are topped up from the prepared six
+that haven't been asked yet.
+
+| | Prepared question |
 |---|---|
 | 1 | Why did you make the rods? |
 | 2 | Why didn't the promptuary catch on? |
@@ -82,7 +94,7 @@ mouse pointer and the link back, and pings the backend every 10 minutes. The pag
 | 5 | Are you really a warlock? |
 | 6 | What would you make of my century? |
 
-Each rod has an offline answer written from the fact sheet (`fallback` in `js/questions.js`), so the
+Each prepared question has an offline answer written from the fact sheet (`fallback` in `js/questions.js`), so the
 station still answers without a connection, marked "From Napier's notes". A typed question is
 matched by keywords to the nearest rod's answer; if nothing matches, Napier asks to be asked about
 his devices. Spoken questions need the connection (to be written down); offline, the station asks
@@ -116,10 +128,10 @@ visitors to point at a rod instead.
 
 | File | Role |
 |---|---|
-| `index.html` | The station: rods + camera view, framed portrait, conversation + listening bar, Begin card, idle prompt |
+| `index.html` | The station: main wall (portrait, listening card, three rods) and side wall (conversation, camera view), Begin card, idle prompt |
 | `style.css` | Exhibit colours around a gilded frame; everything in design units (`--u`) |
-| `js/questions.js` | The six rods (ids match the backend's `portrait` presets), offline answers, greeting |
-| `js/main.js` | Pointing at rods, raising a hand to speak, the conversation, asking Napier, testing keys, idle reset |
+| `js/questions.js` | The six prepared questions (ids match the backend's `portrait` presets), offline answers, greeting |
+| `js/main.js` | The rods and their changing suggestions, pointing, raising a hand to speak, the conversation, asking Napier, testing keys, idle reset |
 | `js/gestures.js` | Hand landmarks → point / palm, the pointer position, raise and lower events |
 | `js/hands.js` | Camera + microphone permission, MediaPipe Hand Landmarker, the camera view with the hand drawn on it |
 | `js/voice.js` | Recording a spoken question, the voice wave, Napier reading aloud (optional) |

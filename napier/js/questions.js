@@ -1,5 +1,6 @@
-// The six question rods beside the portrait: a visitor points at one to ask it.
-// (`key` 1–6 is for testing on a computer without a camera.)
+// The question rods under the portrait: a visitor points at one to ask it.
+// The first three of these sit on the rods at the start; after that the rods carry the
+// follow-up questions Napier suggests, topped up from this list.
 // Ids must match the "portrait" zone in the backend's zones.json. `fallback` is
 // Napier's answer when the live portrait can't be reached (written from the
 // backend's facts.md); `keywords` match a typed question to the nearest fallback.

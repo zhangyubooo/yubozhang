@@ -1,16 +1,18 @@
-// Ask Napier — the last portrait. The exhibit's final station: Napier's 1616 portrait
-// projected on a wall with six question rods beside it, a camera that watches hands and a
-// microphone. Nothing to touch:
+// Ask Napier — the last portrait. The exhibit's final station, projected on the two walls
+// of a corner: the main wall shows Napier's 1616 portrait with three question rods under it,
+// the side wall shows the conversation. A camera watches hands and a microphone listens.
+// Nothing to touch:
 //
 //   point at a rod and hold      → Napier answers that rod's question
 //   raise your hand, speak,      → the question is written down (Whisper, via the backend)
 //   lower it                       and Napier answers it
 //
+// After every answer the three rods change to questions Napier suggests asking next.
 // Napier writes back letter by letter; the conversation builds up like letters.
 // On a computer the webcam and microphone stand in for the gallery's.
 //
 // For testing without a camera (not shown to visitors):
-//   1–6 ask a rod · hold Space to speak · / to type · Esc start over · V Napier reads aloud
+//   1–3 ask a rod · hold Space to speak · / to type · Esc start over · V Napier reads aloud
 //
 //   ./            the station (asks for camera + microphone with a Begin card)
 //   ./?kiosk=1    gallery: starts by itself, no link back, no mouse pointer, keep-awake pings
@@ -59,24 +61,73 @@ let recorder = null;    // set once the microphone is open
 // ---------------------------------------------------------------------------
 // 1. The question rods
 // ---------------------------------------------------------------------------
-const rods = new Map();           // key "1"–"6" → { q, node }
-for (const q of QUESTIONS) {
+// Three rods under the portrait, each carrying a question Napier suggests you ask next.
+// They start with three of the six prepared questions; after every answer they change to
+// the follow-ups Napier proposes (the backend's "next"), topped up from the prepared six.
+const ROD_COUNT = 3;
+const FIRST_RODS = ["q1", "q3", "q5"];      // why the rods · the binary chessboard · the warlock
+const rods = [];                             // [{ node, item: { question, preset? } }]
+for (let i = 0; i < ROD_COUNT; i++) {
   const li = document.createElement("li");
   li.className = "rod";
-  li.dataset.key = q.key;
-  li.innerHTML = `<span class="rod__key" aria-hidden="true"></span><span class="rod__q"></span>`;
-  li.querySelector(".rod__key").textContent = q.key;
-  li.querySelector(".rod__q").textContent = q.question;
+  li.dataset.key = String(i + 1);
+  li.innerHTML = `<span class="rod__key" aria-hidden="true">${i + 1}</span><span class="rod__q"></span>`;
   el.tray.append(li);
-  rods.set(q.key, { q, node: li });
+  rods.push({ node: li, item: null });
+}
+const asked = new Set();                     // questions already asked this visit (lower case)
+
+function fillRod(rod, item) {
+  rod.item = item;
+  rod.node.querySelector(".rod__q").textContent = item.question;
+  rod.node.setAttribute("aria-label", `Rod ${rod.node.dataset.key}: ${item.question}`);
 }
 
+/** New suggestions: up to three from Napier, topped up with prepared questions not yet asked. */
+function nextItems(suggested = []) {
+  const items = [], seen = new Set(asked);
+  for (const question of suggested) {
+    const key = question.toLowerCase();
+    if (!seen.has(key) && items.length < ROD_COUNT) { seen.add(key); items.push({ question }); }
+  }
+  for (const q of QUESTIONS) {
+    if (items.length >= ROD_COUNT) break;
+    if (!seen.has(q.question.toLowerCase())) { seen.add(q.question.toLowerCase()); items.push({ question: q.question, preset: q }); }
+  }
+  return items;
+}
+
+/** Swap the rods to new questions: the old ones slide away to the left, the new come in from the right. */
+function setRods(items, animate = true) {
+  el.tray.classList.remove("is-waiting");
+  rods.forEach((rod, i) => {
+    const item = items[i];
+    if (!item) return;
+    rod.node.classList.remove("is-chosen");
+    rod.node.style.removeProperty("--dwell");
+    if (!animate) { fillRod(rod, item); return; }
+    setTimeout(() => {
+      rod.node.classList.add("is-leaving");
+      setTimeout(() => {
+        fillRod(rod, item);
+        rod.node.classList.remove("is-leaving");
+        rod.node.classList.add("is-arriving");
+        void rod.node.offsetWidth;                       // start the slide in from the right
+        rod.node.classList.remove("is-arriving");
+      }, 450);
+    }, i * 140);
+  });
+}
+const firstRods = () => FIRST_RODS.map((id) => QUESTIONS.find((q) => q.id === id)).map((q) => ({ question: q.question, preset: q }));
+
 function pressRod(key) {
-  const rod = rods.get(key);
-  if (!rod || state.busy) return;
-  for (const { node } of rods.values()) node.classList.remove("is-chosen");
-  rod.node.classList.add("is-chosen", "is-asked");
-  send({ preset: rod.q });
+  const rod = rods[Number(key) - 1];
+  if (!rod?.item || state.busy) return;
+  rods.forEach((r) => r.node.classList.remove("is-chosen"));
+  rod.node.classList.add("is-chosen");
+  el.tray.classList.add("is-waiting");
+  const { question, preset } = rod.item;
+  send(preset ? { preset, rod: key } : { question, rod: key });
 }
 
 // ---------------------------------------------------------------------------
@@ -123,8 +174,8 @@ function setEar(mode, text = EAR[mode]) {
 }
 function readyEar() {
   setEar("ready", state.camera || !state.started ? EAR.ready
-    : recorder ? "No camera: hold Space and speak, or press 1–6 for a rod"
-    : "Press 1–6 for a rod, or / to type a question");
+    : recorder ? "No camera: hold Space and speak, or press 1–3 for a rod"
+    : "Press 1–3 for a rod, or / to type a question");
 }
 let earNoteTimer = 0;
 function earNote(text) {          // a short message, then back to the invitation
@@ -144,26 +195,28 @@ function fromNotes(text, preset) {
   return match ? match.fallback : RESTING;
 }
 
-/** Ask a rod's question ({ preset }) or the visitor's own ({ question, spoken }). */
-async function send({ preset = null, question = "", spoken = false }) {
+/** Ask a prepared question ({ preset }), a rod's suggestion ({ question, rod }) or the
+    visitor's own ({ question, spoken }). Afterwards the rods change to what to ask next. */
+async function send({ preset = null, question = "", spoken = false, rod = null }) {
   question = preset ? preset.question : question.replace(/\s+/g, " ").trim().slice(0, MAX_CHARS);
   if (!question || (state.busy && !spoken)) return;
-  if (!preset) for (const { node } of rods.values()) node.classList.remove("is-chosen");
+  asked.add(question.toLowerCase());
+  if (!rod) { rods.forEach((r) => r.node.classList.remove("is-chosen")); el.tray.classList.add("is-waiting"); }
 
   const mine = ++state.generation;
   state.busy = true;
   hush();
   setEar("busy");
   el.frame.classList.add("is-thinking");
-  addLine("visitor", question, preset ? `Rod ${preset.key}` : spoken ? "You asked" : "You");
+  addLine("visitor", question, rod ? `Rod ${rod}` : spoken ? "You asked" : "You");
   const answer = addLine("napier");
   answer.classList.add("is-writing");
   const hint = setTimeout(() => { el.status.textContent = "Napier is waking. The first answer can take up to a minute."; }, WAKING_HINT_MS);
 
-  let reply, note = "";
+  let reply, note = "", suggested = [];
   try {
     const history = state.history.slice(-HISTORY_TURNS);
-    ({ reply } = await askNapier(preset
+    ({ reply, next: suggested = [] } = await askNapier(preset
       ? { zone: "portrait", preset: preset.id, history }
       : { zone: "portrait", question, history }));
     setAwake(true);
@@ -177,6 +230,7 @@ async function send({ preset = null, question = "", spoken = false }) {
 
   el.frame.classList.remove("is-thinking");
   state.history.push({ role: "visitor", text: question }, { role: "napier", text: reply });
+  setRods(nextItems(Array.isArray(suggested) ? suggested : []));
   await napierWrites(answer, reply, note);
   if (mine !== state.generation) return;
   state.busy = false;
@@ -211,11 +265,12 @@ async function stopListening(tailMs = 0) {
   } catch (err) {
     if (mine !== state.generation) return;
     state.busy = false;
+    el.tray.classList.remove("is-waiting");
     earNote(err.offline ? "Napier cannot hear just now. Point at a rod instead." : err.message);
     return;
   }
   if (mine !== state.generation) return;
-  if (!text) { state.busy = false; earNote("Napier did not catch that. Raise your hand and try again."); return; }
+  if (!text) { state.busy = false; el.tray.classList.remove("is-waiting"); earNote("Napier did not catch that. Raise your hand and try again."); return; }
   send({ question: text, spoken: true });
 }
 
@@ -273,7 +328,7 @@ async function begin() {
   } catch (err) {
     console.warn("No camera/microphone:", err);
     el.eye.classList.add("is-off");
-    el.eyeCaption.textContent = "No camera or microphone. Press 1–6 for a rod, or / to type a question.";
+    el.eyeCaption.textContent = "No camera or microphone. Press 1–3 for a rod, or / to type a question.";
     finishBegin();
     return;
   }
@@ -293,7 +348,7 @@ async function begin() {
   } catch (err) {
     console.warn("Hand tracking unavailable:", err);
     el.eye.classList.add("is-off");
-    el.eyeCaption.textContent = "The hand reader could not load. Hold Space and speak, or press 1–6 for a rod.";
+    el.eyeCaption.textContent = "The hand reader could not load. Hold Space and speak, or press 1–3 for a rod.";
   }
   if (!state.busy) readyEar();
 }
@@ -338,7 +393,7 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); begin(); }
     return;
   }
-  if (rods.has(e.key)) { e.preventDefault(); pressRod(e.key); }
+  if (/^[1-3]$/.test(e.key)) { e.preventDefault(); pressRod(e.key); }
   else if (e.key === " ") { e.preventDefault(); if (!e.repeat) startListening(); }
   else if (e.key === "/") { e.preventDefault(); openPen(true); }
   else if (e.key === "Escape") { e.preventDefault(); startOver(); }
@@ -368,7 +423,8 @@ function startOver() {
   tracker.reset();
   el.stage.classList.remove("is-listening");
   el.frame.classList.remove("is-thinking");
-  for (const { node } of rods.values()) node.classList.remove("is-chosen", "is-asked");
+  asked.clear();
+  setRods(firstRods(), false);
   el.log.replaceChildren();
   openPen(false);
   readyEar();
