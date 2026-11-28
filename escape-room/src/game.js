@@ -123,13 +123,20 @@ export class Game {
   buildFrames() {
     const E = this.E;
     this._frames = renderSamFrames(E.renderer);
+    const shrubs = E.nodes.filter((n) => /^shrub_\d+$/.test(n.name)).map((n) => E.worldCenter(n));
     this.frameMeshes = [0, 1, 2].map((i) => {
       const p = E.markerPos(`marker_frame_0${i + 1}`);
       const t = this._frames[i];
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.6), new THREE.MeshStandardMaterial({ map: t.tex, side: THREE.DoubleSide, roughness: 0.85 }));
-      m.position.set(p.x, Math.max(p.y + 0.15, 0.3), p.z);
+      // small prints lying in the plants, tipped up a little toward the open side, half tucked under the leaves
+      const c = shrubs.length ? shrubs.reduce((a, b) => (a.distanceToSquared(p) < b.distanceToSquared(p) ? a : b)) : p.clone().add(new THREE.Vector3(-1, 0, 0));
+      const out = new THREE.Vector3(p.x - c.x, 0, p.z - c.z).normalize();
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.39), new THREE.MeshStandardMaterial({ map: t.tex, side: THREE.DoubleSide, roughness: 0.85 }));
+      m.rotation.order = 'YXZ';
+      m.rotation.y = Math.atan2(out.x, out.z) + (i - 1) * 0.35;
+      m.rotation.x = -Math.PI / 2 + 0.45;
+      m.position.set(p.x - out.x * 0.1, 0.1, p.z - out.z * 0.1);
       m.userData.url = t.canvas.toDataURL();
-      E.scene.add(m); this.billboards.push(m); E.addOccluder(m);
+      E.scene.add(m); E.addOccluder(m);
       return m;
     });
   }
@@ -588,7 +595,7 @@ export class Game {
       this.samSay('You found it! Dec 24, 11 PM — I would have missed Santa completely. THANK YOU!', 4500);
       setTimeout(() => {
         ui.message('Santa', "Ho ho… oh no. The fog is so thick I can't find the workshop! Can anyone guide my sleigh? 🦌");
-        this.samSay("Santa's lost?! Quick — the sky room is open. Guide him home!", 4500);
+        this.samSay("Santa's lost?! Quick — the sky room is open. Guide him home! I'll get the landing spot ready.", 5000);
         this.anim(1.2, (t) => { this.doorRoom2.rotation.y = 1.45 * t; });
         E.setCollider('door_room2', false);
         this.enterStep(6);
@@ -618,13 +625,17 @@ export class Game {
     ui.message('Santa', 'I can see the lights! Coming in to land… 🛷');
     const base = this.sleigh.position.y;
     this.sleigh.visible = true;
-    this.anim(3, (t) => { this.sleigh.position.y = base + (1 - t) * (1 - t) * 8; }, () => {
+    // it's an indoor set: the sleigh is flown in from the ceiling on two cables, like a stage rig
+    const cables = [-0.9, 0.9].map((dx) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 6), new THREE.MeshStandardMaterial({ color: 0x8a867c })); c.position.set(dx, 3.6, 0); this.sleigh.add(c); return c; });
+    this.anim(4, (t) => { const e = 1 - (1 - t) * (1 - t); this.sleigh.position.y = base + (1 - e) * 2.7; }, () => {
+      cables.forEach((c) => this.sleigh.remove(c));
       this.anim(1.6, (t) => { this.exitL.rotation.y = -2.75 * t; this.exitR.rotation.y = 2.75 * t; }); // swing back against the wall
       E.setCollider('exit_doors', false);
       this.crowd.forEach((m) => { m.visible = true; });
       this.crowdChars.forEach((c) => c.cheer());
       const sp = E.markerPos('marker_santa');
       this.samChar.placeAt(new THREE.Vector3(sp.x - 1.1, 0, sp.z), Math.PI);
+      this.sam.visible = true;
       this.samChar.cheer();
       if (!this.crowd.includes(this.sam)) this.crowd.push(this.sam);
       this.santaChar.talk(5);
@@ -690,6 +701,18 @@ export class Game {
     for (const m of this.billboards) m.rotation.y = Math.atan2(cam.position.x - m.position.x, cam.position.z - m.position.z);
     for (const c of this.chars) c.update(dt, cam);
     this.updateSelfie(dt);
+    // once you're inside the sky room, its door swings shut behind you (Sam heads off to the landing spot)
+    if (this.step === 6 && !this.room2Closed && cam.position.z < -9.6 && this.E.zone() === 'room2') {
+      this.room2Closed = true;
+      this.ui.toast('The door swings shut behind you.');
+      this.anim(1.2, (t) => { this.doorRoom2.rotation.y = 1.45 * (1 - t); }, () => {
+        this.E.setCollider('door_room2', true);
+        this.ui.sound('stop');
+        this.sam.visible = false; this.samChar.idle();
+        const sp = this.E.markerPos('marker_santa');
+        this.samChar.placeAt(new THREE.Vector3(sp.x - 1.1, 0, sp.z), Math.PI);
+      });
+    }
     // tweens
     for (const a of this.anims) { a.t = Math.min(1, a.t + dt / a.dur); a.fn(a.t); if (a.t >= 1) a.done?.(); }
     this.anims = this.anims.filter((a) => a.t < 1);

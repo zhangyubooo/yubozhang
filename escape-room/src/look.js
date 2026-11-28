@@ -118,6 +118,78 @@ function timesSquare(g, w, h, { street = true, tower = true, seed = 1 } = {}) {
   }
   for (let i = 0; i < (w * h) / 2500; i++) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(RR(0, w), RR(0, h), RR(1, 3), 0, 7); g.fill(); }
 }
+// wall mural: towers that run off the top edge (the ceiling continues them), screens, storefronts at the bottom
+function tsqWall(g, w, h, seed) {
+  const r = mulberry32(seed); const RR = (a, b) => a + (b - a) * r(); const pk = (arr) => arr[Math.floor(r() * arr.length)];
+  const facade = ['#EFE6D8', '#E8D9CC', '#DCE4DA', '#E9D3C7', '#D7DEE6', '#F1E9DC'];
+  const screen = [['#F6A593', '#F8D8CC'], ['#8C9178', '#DCE4DA'], ['#E7C77A', '#FFF1D0'], ['#9FB4D9', '#E6EEF8'], ['#E8826E', '#F6A593'], ['#B9A3D6', '#EDE6F6']];
+  const words = ['HAPPY HOLIDAYS', 'LET IT SNOW', 'JOY', 'MAKE A WISH', "SEASON'S GREETINGS", 'MERRY & BRIGHT'];
+  g.fillStyle = '#E9E2D6'; g.fillRect(0, 0, w, h);
+  let x = 0;
+  while (x < w) {
+    const bw = RR(w * 0.14, w * 0.26);
+    g.fillStyle = pk(facade); g.fillRect(x, 0, bw, h);
+    g.fillStyle = 'rgba(110,120,140,.16)';
+    for (let yy = 10; yy < h * 0.82; yy += 22) for (let xx = x + 10; xx < x + bw - 10; xx += 18) g.fillRect(xx, yy, 9, 13);
+    g.fillStyle = 'rgba(0,0,0,.06)'; g.fillRect(x + bw - 6, 0, 6, h);
+    let yy = RR(0, h * 0.08);
+    while (yy < h * 0.66) {
+      const sh = RR(h * 0.1, h * 0.22), sw = bw * RR(0.7, 0.9), sx = x + (bw - sw) / 2;
+      const [a, b] = pk(screen); const gr = g.createLinearGradient(sx, yy, sx + sw, yy + sh); gr.addColorStop(0, a); gr.addColorStop(1, b);
+      g.fillStyle = gr; g.beginPath(); g.roundRect(sx, yy, sw, sh, 10); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.8)';
+      if (r() < 0.55) { g.font = `bold ${Math.floor(sh * 0.28)}px "Google Sans", Roboto, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(pk(words), sx + sw / 2, yy + sh / 2, sw * 0.9); }
+      else for (let k = 0; k < 4; k++) { const cx = sx + sw * (0.2 + k * 0.2), cy = yy + sh / 2; g.beginPath(); for (let q = 0; q < 10; q++) { const an = (q / 10) * Math.PI * 2 - Math.PI / 2, rr = q % 2 ? sh * 0.08 : sh * 0.2; g.lineTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr); } g.fill(); }
+      yy += sh + RR(h * 0.05, h * 0.12);
+    }
+    // storefront: warm glass, awning, snow on the ledge
+    const sf = h * 0.82;
+    g.fillStyle = '#6F7A5E'; g.fillRect(x, sf - 8, bw, 8);
+    g.fillStyle = 'rgba(255,255,255,.95)'; g.fillRect(x, sf - 12, bw, 5);
+    const glass = g.createLinearGradient(0, sf, 0, h); glass.addColorStop(0, '#FFE7C8'); glass.addColorStop(1, '#F8D3B4');
+    g.fillStyle = glass; g.fillRect(x + 8, sf, bw - 16, h - sf);
+    g.strokeStyle = 'rgba(111,122,94,.6)'; g.lineWidth = 6; for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x + 8 + (bw - 16) * k / 4, sf); g.lineTo(x + 8 + (bw - 16) * k / 4, h); g.stroke(); }
+    const aw = pk(['#F6A593', '#8C9178', '#E8826E']);
+    for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? aw : '#FBF8F2'; g.beginPath(); g.moveTo(x + (bw * k) / 8, sf); g.lineTo(x + (bw * (k + 1)) / 8, sf); g.lineTo(x + (bw * (k + 0.5)) / 8, sf + 26); g.fill(); }
+    x += bw;
+  }
+}
+// ceiling mural: looking straight up between the towers, a patch of winter sky in the middle
+function tsqCeiling(g, w, h, seed) {
+  const r = mulberry32(seed); const RR = (a, b) => a + (b - a) * r(); const pk = (arr) => arr[Math.floor(r() * arr.length)];
+  const cx = w / 2, cy = h / 2, inner = 0.2;
+  const sky = g.createRadialGradient(cx, cy, 10, cx, cy, w * 0.35); sky.addColorStop(0, '#F6EFE6'); sky.addColorStop(1, '#C9D7E8');
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  const facade = ['#EFE6D8', '#E8D9CC', '#DCE4DA', '#E9D3C7', '#D7DEE6', '#F1E9DC'];
+  const screen = ['#F6A593', '#8C9178', '#E7C77A', '#9FB4D9', '#E8826E', '#B9A3D6'];
+  const toC = (x, y, t) => [x + (cx - x) * t, y + (cy - y) * t];
+  const quad = (p) => { g.beginPath(); g.moveTo(...p[0]); p.slice(1).forEach((q) => g.lineTo(...q)); g.closePath(); g.fill(); };
+  const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const edges = [[[0, 0], [w, 0]], [[w, 0], [w, h]], [[w, h], [0, h]], [[0, h], [0, 0]]];
+  edges.forEach(([A, B]) => {
+    let t0 = 0;
+    while (t0 < 1) {
+      const t1 = Math.min(1, t0 + RR(0.12, 0.24)), depth = RR(0.62, 0.78);
+      const a = lerp2(A, B, t0), b = lerp2(A, B, t1);
+      const c = toC(...b, depth), d = toC(...a, depth);
+      g.fillStyle = pk(facade); quad([a, b, c, d]);
+      g.fillStyle = 'rgba(110,120,140,.15)'; // window rows converging upward
+      for (let k = 1; k < 14; k++) { const tt = (k / 14) * depth; const p1 = toC(...a, tt), p2 = toC(...b, tt); g.fillRect(Math.min(p1[0], p2[0]), Math.min(p1[1], p2[1]), Math.abs(p2[0] - p1[0]) + 2, Math.abs(p2[1] - p1[1]) + 2.5); }
+      for (let k = 0; k < 2; k++) { // screens
+        const s0 = RR(0.08, 0.45) * depth, s1 = s0 + RR(0.08, 0.16) * depth;
+        const i0 = lerp2(a, b, 0.1), i1 = lerp2(a, b, 0.9);
+        g.fillStyle = pk(screen); quad([toC(...i0, s0), toC(...i1, s0), toC(...i1, s1), toC(...i0, s1)]);
+        g.fillStyle = 'rgba(255,255,255,.35)'; quad([toC(...lerp2(a, b, 0.2), s0 + (s1 - s0) * 0.35), toC(...lerp2(a, b, 0.8), s0 + (s1 - s0) * 0.35), toC(...lerp2(a, b, 0.8), s0 + (s1 - s0) * 0.55), toC(...lerp2(a, b, 0.2), s0 + (s1 - s0) * 0.55)]);
+      }
+      g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 3; g.beginPath(); g.moveTo(...b); g.lineTo(...c); g.stroke();
+      t0 = t1;
+    }
+  });
+  // the crystal ball high above, and snow drifting down past the towers
+  const bl = g.createRadialGradient(cx - 10, cy - 10, 4, cx, cy, 48); bl.addColorStop(0, '#ffffff'); bl.addColorStop(1, '#BFD3E6');
+  g.fillStyle = bl; g.beginPath(); g.arc(cx + w * 0.06, cy - h * 0.05, 40, 0, 7); g.fill();
+  for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(RR(0, w), RR(0, h), RR(1.5, 4), 0, 7); g.fill(); }
+}
 const T = {};
 function buildTextures() {
   T.floor = rep(canvasTex(1024, 1024, (g, w, h) => { // pale terrazzo, 2 m tile repeat with 0.5 m joints
@@ -186,7 +258,8 @@ function buildTextures() {
     g.moveTo(8, h * 0.5); g.lineTo(w - 8, h - 8); g.moveTo(w - 8, h * 0.5); g.lineTo(8, h - 8); g.stroke();
   }).tex;
   T.nightWindow = canvasTex(512, 512, (g, w, h) => timesSquare(g, w, h, { seed: 3 })).tex;
-  T.skyline = [11, 23, 37, 41].map((sd, i) => canvasTex(2048, 1024, (g, w, h) => timesSquare(g, w, h, { street: false, tower: i === 0, seed: sd })).tex);
+  T.murals = [11, 23, 37, 41].map((sd) => canvasTex(2048, 1412, (g, w, h) => tsqWall(g, w, h, sd)).tex);
+  T.muralCeil = canvasTex(2048, 2048, (g, w, h) => tsqCeiling(g, w, h, 5)).tex;
   T.street = rep(canvasTex(1024, 1024, (g, w, h) => { // snowy street with a crosswalk
     g.fillStyle = '#CDD2DA'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(255,255,255,${R(0.25, 0.7)})`; g.beginPath(); g.ellipse(R(0, w), R(0, h), R(10, 60), R(6, 30), R(0, 3), 0, 7); g.fill(); }
@@ -271,6 +344,7 @@ function buildMaterials() {
   M.ribbonRed = std({ color: 0xE8826E, roughness: 0.4 });
   M.ribbonWhite = std({ color: 0xffffff, roughness: 0.4 });
   M.sleighRed = std({ color: 0xE07A63, roughness: 0.4, metalness: 0.05 });
+  M.glass = new THREE.MeshPhysicalMaterial({ color: 0xe8f0f4, roughness: 0.08, transparent: true, opacity: 0.32 });
   M.paper = std({ color: 0xF6A593, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
   M.paperCream = std({ color: 0xF8F3EA, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
   M.burlap = std({ color: 0x8d6e4a, roughness: 0.95 });
@@ -514,8 +588,21 @@ export function setupLook(E) {
   });
   // oversized felt paddle plants (like the reference), coral felt flowers
   const paddleGeo = new THREE.SphereGeometry(1, 24, 16);
-  const feltPlant = (x, z, s, { flowers = 2, tall = 1 } = {}) => {
+  const tuftGeo = new THREE.ConeGeometry(0.018, 0.16, 5); tuftGeo.translate(0, 0.08, 0);
+  const feltPlant = (x, z, s, { flowers = 2, tall = 1, moss = true } = {}) => {
     const g = new THREE.Group(); g.position.set(x, 0, z);
+    if (moss) { // a felt moss mat with grass tufts the frames can hide in
+      const mat = mesh(new THREE.CylinderGeometry(0.75 * s, 0.8 * s, 0.035, 28), M.feltSage, 0, 0.0175, 0); mat.scale.z = 0.85; g.add(mat);
+      const tufts = new THREE.InstancedMesh(tuftGeo, M.pineLight, 70);
+      const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      for (let k = 0; k < 70; k++) {
+        const a = R(0, Math.PI * 2), d = Math.sqrt(rnd()) * 0.85 * s;
+        e.set(R(-0.4, 0.4), R(0, 3), R(-0.4, 0.4)); q.setFromEuler(e);
+        mtx.compose(V(Math.cos(a) * d, 0.03, Math.sin(a) * d * 0.85), q, V(1, R(0.6, 1.4), 1));
+        tufts.setMatrixAt(k, mtx);
+      }
+      g.add(tufts);
+    }
     const grow = (px, py, pz, sx, sy, rz, ry, depth) => {
       const m = mesh(paddleGeo, depth % 2 ? M.feltSage : M.feltSageDeep, px, py, pz);
       m.scale.set(sx, sy, sx * 0.32); m.rotation.set(0, ry, rz); g.add(m);
@@ -536,7 +623,7 @@ export function setupLook(E) {
     add(g); E.addOccluder(g);
     return g;
   };
-  feltPlant(0.55, -7.35, 1.5, { flowers: 2, tall: 1.2 });
+  feltPlant(0.55, -7.35, 1.5, { flowers: 2, tall: 1.2, moss: false });
   E.colliders.push({ name: 'decor', box: new THREE.Box3(V(0.15, 0, -7.8), V(0.95, 2, -6.9)), enabled: true });
 
   // ---------- 4. hero props ----------
@@ -625,18 +712,23 @@ export function setupLook(E) {
   L(new THREE.PointLight(0x5b8cff, 0, 3.5, 1.5), 'room2', 1.4).position.set(-3, 1.3, -11);
   L(new THREE.PointLight(0x9fb4ff, 0, 4, 1.5), 'room2', 0.8).position.set(-5.3, 1.7, -11);
 
-  // ---------- 6. exit courtyard (outdoors, snowing) ----------
-  plane(5.8, 4, M.siding, 3.1, 2, -8.205, Math.PI);
-  plane(5.8, 4, M.siding, 3.1, 2, -13.995, 0);
-  plane(2.2, 4, M.siding, 0.205, 2, -9.3, Math.PI / 2);
-  plane(2.4, 4, M.siding, 0.205, 2, -12.8, Math.PI / 2);
-  plane(1.2, 1.6, M.siding, 0.205, 3.2, -11.0, Math.PI / 2);
-  scene.children.filter((c) => c.isMesh && c.material === M.siding).forEach((p) => boxUV(p, 2));
-  { const sk = (i, w, x, z, ry) => { const p = mesh(new THREE.PlaneGeometry(w, w / 2), new THREE.MeshBasicMaterial({ map: T.skyline[i], fog: false, color: new THREE.Color(1.05, 1.05, 1.05) }), x, 4 + w / 4 - 0.6, z); p.rotation.y = ry; scene.add(p); };
-    sk(0, 16, 3.1, -16.5, 0);          // north: the tower and its screens
-    sk(1, 16, 8.5, -11.1, -Math.PI / 2); // east
-    sk(2, 16, 3.1, -6.0, Math.PI);      // south, above the workshop roof
-    sk(3, 16, -2.5, -11.1, Math.PI / 2); // west, above the sky room
+  // ---------- 6. Times Square set (indoors on the ground floor: painted walls + ceiling) ----------
+  // a wall segment shows its own slice of one mural, so the picture runs on across door openings
+  const mural = (tex, wallW, wallH, segW, segH, u0, v0, x, y, z, ry) => {
+    const geo = new THREE.PlaneGeometry(segW, segH), uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (u0 + uv.getX(i) * segW) / wallW, (v0 + uv.getY(i) * segH) / wallH);
+    const p = mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.06 }), x, y, z);
+    p.rotation.y = ry; p.receiveShadow = true; scene.add(p); return p;
+  };
+  mural(T.murals[0], 5.8, 4, 5.8, 4, 0, 0, 3.1, 2, -13.995, 0);            // north
+  mural(T.murals[1], 5.8, 4, 5.8, 4, 0, 0, 5.995, 2, -11.1, -Math.PI / 2); // east
+  mural(T.murals[2], 5.8, 4, 5.8, 4, 0, 0, 3.1, 2, -8.205, Math.PI);       // south
+  mural(T.murals[3], 5.8, 4, 2.2, 4, 0, 0, 0.205, 2, -9.3, Math.PI / 2);   // west, around the barn doors
+  mural(T.murals[3], 5.8, 4, 1.2, 1.6, 2.2, 2.4, 0.205, 3.2, -11.0, Math.PI / 2);
+  mural(T.murals[3], 5.8, 4, 2.4, 4, 3.4, 0, 0.205, 2, -12.8, Math.PI / 2);
+  { const c = mesh(new THREE.PlaneGeometry(5.8, 5.8), new THREE.MeshStandardMaterial({ map: T.muralCeil, roughness: 0.9, emissive: 0xffffff, emissiveMap: T.muralCeil, emissiveIntensity: 0.18 }), 3.1, 3.995, -11.1);
+    c.rotation.x = Math.PI / 2; scene.add(c); }
+  { const sk = () => {}; // (outdoor skyline removed: this is an indoor set)
     // street signs on the corner lamp
     const sgn = (txt) => canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#2f6b4f'; g.beginPath(); g.roundRect(0, 0, w, h, 14); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#fff'; g.font = 'bold 64px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 4); }).tex;
     const s1 = mesh(new THREE.PlaneGeometry(0.8, 0.2), new THREE.MeshStandardMaterial({ map: sgn('Broadway'), side: THREE.DoubleSide }), 5.5, 2.1, -8.7); s1.rotation.y = Math.PI / 2; scene.add(s1);
@@ -650,13 +742,13 @@ export function setupLook(E) {
     add(lamp);
     L(new THREE.PointLight(0xffd2b0, 0, 7, 1.5), 'exit', 2.5).position.set(x, 2.5, z);
   });
-  const moon = L(new THREE.DirectionalLight(0xfff4e8, 0), 'exit', 1.5); moon.position.set(-2, 10, -6); moon.target.position.set(3, 0, -11);
-  L(new THREE.HemisphereLight(0xdfe8f5, 0xd8cfc0, 0), 'exit', 0.7);
+  { const a2 = L(new THREE.RectAreaLight(0xfff4e6, 0, 5.2, 5.2), 'exit', 1.8); a2.position.set(3.1, 3.97, -11.1); a2.lookAt(3.1, 0, -11.1); }
+  L(new THREE.HemisphereLight(0xdfe8f5, 0xd8cfc0, 0), 'exit', 0.45);
   swag(V(0.4, 0, -8.4), V(5.8, 0, -8.4), 3.4, 0.35, 1.8);
   swag(V(0.4, 0, -13.8), V(5.8, 0, -13.8), 3.4, 0.35, 1.8);
   // snow falling + stars overhead
   const snowN = 900, snowPos = new Float32Array(snowN * 3);
-  for (let i = 0; i < snowN; i++) { snowPos[i * 3] = R(0.2, 6); snowPos[i * 3 + 1] = R(0, 9); snowPos[i * 3 + 2] = R(-14, -8.2); }
+  for (let i = 0; i < snowN; i++) { snowPos[i * 3] = R(0.2, 6); snowPos[i * 3 + 1] = R(0, 3.9); snowPos[i * 3 + 2] = R(-14, -8.2); }
   const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
   const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ map: T.dot, size: 0.06, transparent: true, depthWrite: false, color: 0xffffff, fog: false }));
   scene.add(snow);
@@ -673,8 +765,11 @@ export function setupLook(E) {
   poms.forEach((q, i) => { pomMesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(q.p.x, q.p.y, q.p.z)); pomMesh.setColorAt(i, new THREE.Color(q.c)); });
   add(pomMesh);
 
-  // every Rhino mesh casts/receives shadows
-  scene.traverse((m) => { if (m.isMesh && !(m.material?.isMeshBasicMaterial)) { m.castShadow = true; m.receiveShadow = true; } });
+  // every Rhino mesh casts/receives shadows (glass doesn't)
+  scene.traverse((m) => { if (m.isMesh && !(m.material?.isMeshBasicMaterial)) { m.castShadow = !m.material?.transparent; m.receiveShadow = true; } });
+  // Times Square seen through the glass entrance doors
+  { const bd = canvasTex(1536, 1024, (g, w, h) => timesSquare(g, w, h, { seed: 9 })).tex;
+    const p = mesh(new THREE.PlaneGeometry(6, 4), new THREE.MeshBasicMaterial({ map: bd, fog: false }), 0, 1.7, 1.8); p.rotation.y = Math.PI; scene.add(p); }
 
   // ---------- per-frame ----------
   const level = { room1: 1, room2: 1, exit: 0.3 };
@@ -710,7 +805,7 @@ export function setupLook(E) {
       const p = snowGeo.attributes.position;
       for (let i = 0; i < snowN; i++) {
         let y = p.getY(i) - dt * (0.5 + (i % 7) * 0.06);
-        if (y < 0) y = 9;
+        if (y < 0) y = 3.9;
         p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t + i) * dt * 0.08);
       }
       p.needsUpdate = true;
