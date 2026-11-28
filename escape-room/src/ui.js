@@ -1,0 +1,183 @@
+// All DOM / HTML overlay work: HUD, Pixel viewfinder, notifications, modals.
+const $ = (id) => document.getElementById(id);
+
+const APPS = {
+  'Proactive Assistance': '#1a73e8',
+  'Messages': '#34a853',
+  'Calendar': '#4285f4',
+  'Gmail': '#ea4335',
+  'Photos': '#fbbc04',
+  'Quick Share': '#1a73e8',
+  'Pixel Camera': '#5f6368',
+};
+
+export class UI {
+  constructor() {
+    this.started = false;
+    this.modalOpen = false;
+    this.lines = [];
+    this.lineTimer = null;
+    this.onStart = this.onResume = this.onModalOpen = this.onModalClose = () => {};
+    $('start').addEventListener('click', () => {
+      if ($('startBtn').disabled) return;
+      $('start').classList.add('hidden');
+      $('objective').classList.remove('hidden');
+      $('photosBadge').classList.remove('hidden');
+      this.started = true;
+      this.onStart();
+    });
+    $('paused').addEventListener('click', () => this.onResume());
+  }
+
+  ready() { const b = $('startBtn'); b.disabled = false; b.textContent = 'Click to play'; b.classList.add('primary'); }
+  fatal(msg) { $('startBtn').textContent = msg; }
+  showPaused(on) { $('paused').classList.toggle('hidden', !on); }
+
+  hover(label) { $('hoverLabel').textContent = label || ''; }
+  objective(text) { $('objText').textContent = text; }
+  photoCount(n) { $('photoCount').textContent = n; }
+
+  // subtitles, queued
+  say(name, text, ms = 3800) {
+    this.lines.push({ name, text, ms });
+    if (!this.lineTimer) this._nextLine();
+  }
+  _nextLine() {
+    const l = this.lines.shift();
+    if (!l) { $('dialogue').classList.add('hidden'); this.lineTimer = null; return; }
+    $('dlgName').textContent = l.name; $('dlgText').textContent = l.text;
+    $('dialogue').classList.remove('hidden');
+    this.lineTimer = setTimeout(() => this._nextLine(), l.ms);
+  }
+
+  // phone-style notification (non-blocking)
+  notify(app, html, ms = 5200) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `<div class="app"><i style="background:${APPS[app] || '#5f6368'}"></i>${app.toUpperCase()}</div><div>${html}</div>`;
+    $('toasts').prepend(t);
+    setTimeout(() => t.remove(), ms);
+  }
+  toast(text, ms = 3500) { this.notify('Pixel Camera', text, ms); }
+  message(from, text, ms = 7000) { this.notify('Messages', `<b>${from}</b><br>${text}`, ms); }
+
+  // ---- viewfinder ----
+  viewfinder(on, mode, zoom = 1) {
+    $('viewfinder').classList.toggle('hidden', !on);
+    $('crosshair').classList.toggle('hidden', on);
+    document.querySelectorAll('.vf-modes span').forEach((s) => s.classList.toggle('on', s.dataset.m === mode));
+    $('vfZoom').textContent = zoom.toFixed(1) + '×';
+  }
+  recording(on, t = 0) {
+    $('viewfinder').classList.toggle('recording', on);
+    $('vfRec').classList.toggle('hidden', !on);
+    $('vfRecT').textContent = t.toFixed(1);
+  }
+  flash() { const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 0.9; requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = 0; }); }
+
+  // ---- modal ----
+  openModal(html, { wide = false } = {}) {
+    const box = $('modalBox');
+    box.className = wide ? 'wide' : '';
+    box.innerHTML = html;
+    $('modal').classList.remove('hidden');
+    $('hoverLabel').textContent = '';
+    if (!this.modalOpen) { this.modalOpen = true; this.onModalOpen(); }
+    return box;
+  }
+  closeModal() {
+    if (this._interval) { clearInterval(this._interval); this._interval = null; }
+    $('modal').classList.add('hidden');
+    $('modalBox').innerHTML = '';
+    this.modalOpen = false;
+    // if a button immediately opens another card, stay unlocked
+    setTimeout(() => { if (!this.modalOpen) this.onModalClose(); }, 0);
+  }
+
+  // card: { app, title, body, img, html, actions: [{label, primary, onClick, keepOpen}] }
+  card({ app = 'Proactive Assistance', title = '', body = '', img = '', html = '', actions = [{ label: 'OK', primary: true }], wide = false }) {
+    const box = this.openModal(`
+      <div class="card-app">${app.toUpperCase()}</div>
+      ${title ? `<h2 class="card-title">${title}</h2>` : ''}
+      ${img ? `<img class="card-img" src="${img}">` : ''}
+      ${html}
+      ${body ? `<div class="card-body">${body}</div>` : ''}
+      <div class="card-actions"></div>`, { wide });
+    const row = box.querySelector('.card-actions');
+    actions.forEach((a) => {
+      const b = document.createElement('button');
+      b.textContent = a.label;
+      if (a.primary) b.className = 'primary';
+      b.onclick = () => { if (!a.keepOpen) this.closeModal(); a.onClick?.(); };
+      row.appendChild(b);
+    });
+    return box;
+  }
+
+  // stop-motion animation card (cycles frames)
+  animationCard({ frames, title, html, actions }) {
+    const box = this.card({ app: 'Proactive Assistance', title, img: frames[0], html, actions });
+    const img = box.querySelector('.card-img');
+    let i = 0;
+    this._interval = setInterval(() => { i = (i + 1) % frames.length; img.src = frames[i]; }, 450);
+  }
+
+  // ---- gallery ----
+  gallery(photos) {
+    if (!photos.length) { this.toast('No photos yet — right-click to raise your Pixel.'); return; }
+    const box = this.openModal(`
+      <div class="card-app">PHOTOS</div>
+      <div class="viewer hidden"><img></div>
+      <div class="gallery">${photos.map((p, i) => `<figure data-i="${i}"><img src="${p.url}"><figcaption>${p.label}</figcaption></figure>`).join('')}</div>
+      <div class="card-actions"><button class="primary" id="galClose">Close</button></div>`, { wide: true });
+    const viewer = box.querySelector('.viewer'), vimg = viewer.querySelector('img');
+    box.querySelectorAll('figure').forEach((f) => f.onclick = () => {
+      vimg.src = photos[+f.dataset.i].url; viewer.classList.remove('hidden', 'zoomed'); viewer.scrollIntoView();
+    });
+    viewer.onclick = (e) => {
+      const r = viewer.getBoundingClientRect();
+      vimg.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
+      viewer.classList.toggle('zoomed');
+    };
+    box.querySelector('#galClose').onclick = () => this.closeModal();
+  }
+
+  // ---- Magic Capture results ----
+  picker(picks, onDone) {
+    const box = this.openModal(`
+      <div class="card-app">MAGIC CAPTURE</div>
+      <h2 class="card-title">Gemini picked your 5 best shots</h2>
+      <div class="picks">${picks.map((p, i) => `<img class="${i === 0 ? 'best' : ''}" src="${p.url}">`).join('')}</div>
+      <div class="card-body">Saved to Photos. Open Photos (G) and click a shot to zoom in.</div>
+      <div class="card-actions"><button class="primary" id="pkOk">Save all</button></div>`, { wide: true });
+    // the "best" class is on the img; wrap for the label
+    const best = box.querySelector('img.best');
+    const wrap = document.createElement('div'); wrap.className = 'best';
+    best.classList.remove('best'); best.replaceWith(wrap); wrap.appendChild(best);
+    box.querySelector('#pkOk').onclick = () => { this.closeModal(); onDone(); };
+  }
+
+  // ---- keypad ----
+  keypad(onSubmit) {
+    let code = '';
+    const box = this.openModal(`
+      <div class="card-app">LOCKBOX</div>
+      <div class="keypad-display" id="kpd"></div>
+      <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, '✓'].map((d) => `<button data-d="${d}">${d}</button>`).join('')}</div>
+      <div class="card-actions"><button id="kpClose">Cancel</button></div>`);
+    const disp = box.querySelector('#kpd');
+    box.querySelectorAll('.keypad button').forEach((b) => b.onclick = () => {
+      const d = b.dataset.d;
+      if (d === 'C') code = '';
+      else if (d === '✓') { this.closeModal(); onSubmit(code); return; }
+      else if (code.length < 4) code += d;
+      disp.textContent = code;
+    });
+    box.querySelector('#kpClose').onclick = () => this.closeModal();
+  }
+
+  letter(url) {
+    const box = this.openModal(`<div class="card-app">LETTER TO SANTA</div><img class="letter-big" src="${url}"><div class="card-actions"><button class="primary" id="ltClose">Put it back</button></div>`);
+    box.querySelector('#ltClose').onclick = () => this.closeModal();
+  }
+}

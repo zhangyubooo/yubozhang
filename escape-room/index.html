@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Santa's Workshop — Pixel Escape Room (greybox)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<!-- HUD -->
+<div id="crosshair"></div>
+<div id="hoverLabel"></div>
+<div id="objective" class="hidden"><small>OBJECTIVE</small><span id="objText"></span></div>
+<div id="photosBadge" class="hidden">G · Photos <b id="photoCount">0</b></div>
+<div id="dialogue" class="hidden"><b id="dlgName"></b><span id="dlgText"></span></div>
+<div id="toasts"></div>
+
+<!-- Pixel viewfinder -->
+<div id="viewfinder" class="hidden">
+  <div class="vf-frame"></div>
+  <div class="vf-top">
+    <span id="vfRec" class="hidden">● REC <i id="vfRecT">0.0</i>s</span>
+    <span id="vfZoom">1.0×</span>
+  </div>
+  <div class="vf-modes">
+    <span data-m="photo">1 · Photo</span>
+    <span data-m="magic">2 · Magic Capture</span>
+    <span data-m="night">3 · Night Sight</span>
+    <span data-m="selfie">4 · Selfie</span>
+  </div>
+  <div class="vf-shutter"></div>
+  <div class="vf-help">Left-click shutter · Wheel zoom · Right-click put phone away</div>
+</div>
+<div id="flash"></div>
+
+<!-- Modals -->
+<div id="modal" class="hidden"><div id="modalBox"></div></div>
+
+<div id="start" class="overlay">
+  <div class="panel">
+    <h1>Santa's Workshop</h1>
+    <p class="sub">Pixel 11 escape room · greybox prototype</p>
+    <ul class="controls">
+      <li><b>WASD</b> move · <b>Mouse</b> look</li>
+      <li><b>Left-click / E</b> interact</li>
+      <li><b>Right-click</b> raise / lower Pixel</li>
+      <li><b>1–4</b> camera modes · <b>Wheel</b> zoom</li>
+      <li><b>G</b> photos · <b>F</b> UV flashlight</li>
+    </ul>
+    <button id="startBtn" disabled>Loading…</button>
+  </div>
+</div>
+<div id="paused" class="overlay hidden"><div class="panel"><p>Paused — click to continue</p></div></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

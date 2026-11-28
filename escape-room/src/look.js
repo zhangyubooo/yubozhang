@@ -1,0 +1,639 @@
+// Look & atmosphere: materials, lights, set dressing, particles.
+// Everything is keyed to object NAMES from the Rhino file, so a more detailed Rhino model
+// with the same names gets the same materials automatically.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { canvasTex } from './textures.js';
+
+// ---------- tiny helpers ----------
+function mulberry32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const rnd = mulberry32(12);
+const R = (a, b) => a + (b - a) * rnd();
+const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+const GOOGLE = ['#ea4335', '#fbbc04', '#34a853', '#4285f4'];
+// soft Pixel palette (from the team's research deck): cream, mint, coral, olive/sage
+const PAL = { cream: '#F5F2EB', mint: '#E9F3F0', coral: '#F6A593', coralDeep: '#E8826E', sage: '#8C9178', sageDeep: '#6F7A5E', blush: '#F8D8CC', oak: '#D8C2A0' };
+const SOFT = [PAL.coral, PAL.coralDeep, PAL.cream, '#E7C77A', PAL.sage, PAL.blush];
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+function rep(tex) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; return tex; }
+function std(o) { return new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, ...o }); }
+function glow(color, k = 3) { const m = new THREE.MeshBasicMaterial({ color, toneMapped: false }); m.color.multiplyScalar(k); return m; }
+
+// World-space box mapping: u/v come from world position along the face's dominant axis,
+// so textures tile at real-world scale no matter how the Rhino surface was parameterised.
+function boxUV(obj, sx = 1, sy = sx) {
+  const v = new THREE.Vector3(), n = new THREE.Vector3();
+  obj.updateMatrixWorld(true);
+  obj.traverse((m) => {
+    if (!m.isMesh) return;
+    const g = m.geometry;
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const p = g.attributes.position, nn = g.attributes.normal;
+    const uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      n.fromBufferAttribute(nn, i).transformDirection(m.matrixWorld);
+      const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+      let u, w;
+      if (ay >= ax && ay >= az) { u = v.x; w = v.z; } else if (ax >= az) { u = v.z; w = v.y; } else { u = v.x; w = v.y; }
+      uv[i * 2] = u / sx; uv[i * 2 + 1] = w / sy;
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  });
+}
+
+// ---------- procedural textures ----------
+function planks(g, w, h, { rows, base, vary, gap = '#1c120b', grain = 0.18 }) {
+  const rh = h / rows;
+  for (let r = 0; r < rows; r++) {
+    let x = -R(0, w * 0.5);
+    while (x < w) {
+      const len = R(w * 0.35, w * 0.8);
+      const L = base[2] + R(-vary, vary);
+      g.fillStyle = `hsl(${base[0] + R(-4, 4)}, ${base[1]}%, ${L}%)`;
+      g.fillRect(x, r * rh, len, rh);
+      g.strokeStyle = `rgba(0,0,0,${grain})`; g.lineWidth = 1;
+      for (let k = 0; k < 7; k++) { const yy = r * rh + R(2, rh - 2); g.beginPath(); g.moveTo(x, yy); g.bezierCurveTo(x + len * 0.3, yy + R(-3, 3), x + len * 0.6, yy + R(-3, 3), x + len, yy + R(-2, 2)); g.stroke(); }
+      g.fillStyle = gap; g.fillRect(x, r * rh, 2, rh);
+      x += len;
+    }
+    g.fillStyle = gap; g.fillRect(0, r * rh, w, 2);
+  }
+}
+function grain(g, w, h, { base, dark = 0.22, lines = 90 }) {
+  g.fillStyle = `hsl(${base[0]}, ${base[1]}%, ${base[2]}%)`; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 14; i++) { g.fillStyle = `hsla(${base[0] + R(-3, 3)}, ${base[1]}%, ${base[2] + R(-5, 5)}%, .5)`; g.fillRect(0, R(0, h), w, R(4, 30)); }
+  for (let i = 0; i < lines; i++) {
+    const y = R(0, h), a = R(0.05, dark);
+    g.strokeStyle = `rgba(30,15,5,${a})`; g.lineWidth = R(0.6, 2);
+    g.beginPath(); g.moveTo(0, y);
+    for (let x = 0; x <= w; x += w / 8) g.lineTo(x, y + Math.sin(x / w * 6.28 * R(0.5, 2) + i) * R(1, 5));
+    g.stroke();
+  }
+}
+const T = {};
+function buildTextures() {
+  T.floor = rep(canvasTex(1024, 1024, (g, w, h) => { // pale terrazzo, 2 m tile repeat with 0.5 m joints
+    g.fillStyle = '#E3D9C8'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { g.fillStyle = pick(['rgba(200,185,160,.5)', 'rgba(246,165,147,.45)', 'rgba(140,145,120,.4)', 'rgba(255,255,255,.6)']); const r = R(0.8, 3.2); g.beginPath(); g.arc(R(0, w), R(0, h), r, 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(160,145,120,.35)'; g.lineWidth = 2;
+    for (let k = 0; k <= 4; k++) { g.beginPath(); g.moveTo(k * w / 4, 0); g.lineTo(k * w / 4, h); g.moveTo(0, k * h / 4); g.lineTo(w, k * h / 4); g.stroke(); }
+  }).tex);
+  T.ceil = rep(canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#F3EEE5'; g.fillRect(0, 0, w, h); for (let i = 0; i < 600; i++) { g.fillStyle = `rgba(200,190,170,${R(0.01, 0.03)})`; g.beginPath(); g.arc(R(0, w), R(0, h), R(4, 18), 0, 7); g.fill(); } }).tex);
+  T.lightWood = rep(canvasTex(512, 512, (g, w, h) => grain(g, w, h, { base: [38, 42, 76], dark: 0.08 })).tex);
+  T.walnut = rep(canvasTex(512, 512, (g, w, h) => grain(g, w, h, { base: [33, 40, 66], dark: 0.1 })).tex);
+  T.siding = rep(canvasTex(512, 512, (g, w, h) => { // cream painted boards with snow on the edges
+    for (let r = 0; r < 10; r++) { g.fillStyle = `hsl(38, 30%, ${R(88, 92)}%)`; g.fillRect(0, r * h / 10, w, h / 10); g.fillStyle = 'rgba(120,100,70,.18)'; g.fillRect(0, r * h / 10, w, 3); }
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    for (let r = 0; r < 10; r++) for (let x = 0; x < w; x += 6) if (rnd() < 0.4) g.fillRect(x, r * (h / 10) + 3, R(3, 9), 2);
+  }).tex);
+  // wall (2 m wide × 4 m tall): cream lime plaster over a soft sage panel band
+  T.wall = rep(canvasTex(512, 1024, (g, w, h) => {
+    const px = h / 4, Y = (m) => h - m * px;
+    g.fillStyle = '#F1EBDF'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(205,190,165,${R(0.01, 0.025)})`; g.beginPath(); g.arc(R(0, w), R(0, Y(1.15)), R(3, 12), 0, 7); g.fill(); }
+    g.fillStyle = '#CFD8C6'; g.fillRect(0, Y(1.1), w, Y(0) - Y(1.1));
+    for (let x = 0; x < w; x += px * 0.5) {
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.roundRect(x + 16, Y(0.95), px * 0.5 - 32, Y(0.22) - Y(0.95), 22); g.fill();
+      g.strokeStyle = 'rgba(111,122,94,.25)'; g.lineWidth = 3; g.stroke();
+    }
+  }).tex);
+  T.brick = rep(canvasTex(512, 512, (g, w, h) => { // now: warm plaster with a few coral tiles
+    g.fillStyle = '#EFE6D8'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(190,170,140,${R(0.01, 0.03)})`; g.beginPath(); g.arc(R(0, w), R(0, h), R(5, 22), 0, 7); g.fill(); }
+    return;
+    const bh = h / 14, bw = w / 4;
+    for (let r = 0; r < 14; r++) for (let c = -1; c < 5; c++) {
+      const x = c * bw + (r % 2) * bw * 0.5;
+      g.fillStyle = `hsl(${R(5, 15)}, ${R(40, 55)}%, ${R(28, 40)}%)`;
+      g.fillRect(x + 3, r * bh + 3, bw - 6, bh - 6);
+    }
+  }).tex);
+  T.slate = rep(canvasTex(512, 512, (g, w, h) => {
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      g.fillStyle = `hsl(228, ${R(14, 22)}%, ${R(11, 16)}%)`; g.fillRect(c * 128 + 2, r * 128 + 2, 124, 124);
+    }
+    for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(255,255,255,${R(0, 0.04)})`; g.fillRect(R(0, w), R(0, h), 2, 2); }
+  }).tex);
+  T.snow = rep(canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#eef3fb'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(150,170,210,${R(0.03, 0.1)})`; g.beginPath(); g.arc(R(0, w), R(0, h), R(6, 30), 0, 7); g.fill(); }
+  }).tex);
+  T.rug = canvasTex(512, 512, (g, w, h) => {
+    const cols = [PAL.coral, PAL.cream, PAL.sage, PAL.cream, PAL.coralDeep, PAL.blush, PAL.cream];
+    cols.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - i * 34, 0, 7); g.fill(); });
+  }).tex;
+  T.door = canvasTex(256, 470, (g, w, h) => {
+    planks(g, w, h, { rows: 1, base: [22, 40, 24], vary: 2 });
+    g.fillStyle = 'rgba(0,0,0,.25)';
+    [[0.12, 0.06, 0.76, 0.38], [0.12, 0.5, 0.76, 0.42]].forEach(([x, y, ww, hh]) => { g.fillRect(x * w, y * h, ww * w, hh * h); });
+    g.fillStyle = 'rgba(255,255,255,.08)';
+    [[0.16, 0.08, 0.68, 0.34], [0.16, 0.52, 0.68, 0.38]].forEach(([x, y, ww, hh]) => { g.fillRect(x * w, y * h, ww * w, hh * h); });
+  }).tex;
+  T.barn = canvasTex(256, 512, (g, w, h) => {
+    g.fillStyle = '#9e2a22'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += w / 5) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, 0, 3, h); }
+    g.strokeStyle = '#f3ead8'; g.lineWidth = 16;
+    g.strokeRect(8, 8, w - 16, h - 16); g.beginPath(); g.moveTo(8, h * 0.5); g.lineTo(w - 8, h * 0.5);
+    g.moveTo(8, 8); g.lineTo(w - 8, h * 0.5); g.moveTo(w - 8, 8); g.lineTo(8, h * 0.5);
+    g.moveTo(8, h * 0.5); g.lineTo(w - 8, h - 8); g.moveTo(w - 8, h * 0.5); g.lineTo(8, h - 8); g.stroke();
+  }).tex;
+  T.nightWindow = canvasTex(512, 512, (g, w, h) => { // soft painted snowy landscape
+    const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, '#BFD3E6'); grd.addColorStop(0.55, '#F3E3D6'); grd.addColorStop(1, '#F7EFE6');
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(246,165,147,.85)'; g.beginPath(); g.arc(w * 0.7, h * 0.33, 40, 0, 7); g.fill();
+    g.fillStyle = '#C9D6CE'; g.beginPath(); g.moveTo(0, h * 0.62); g.quadraticCurveTo(w * 0.35, h * 0.45, w * 0.7, h * 0.6); g.quadraticCurveTo(w * 0.9, h * 0.66, w, h * 0.58); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    g.fillStyle = '#FBF8F3'; g.beginPath(); g.moveTo(0, h * 0.78); g.quadraticCurveTo(w * 0.3, h * 0.66, w * 0.6, h * 0.76); g.quadraticCurveTo(w * 0.85, h * 0.84, w, h * 0.74); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    for (let i = 0; i < 10; i++) { const x = R(0, w), s = R(26, 60), b = h * R(0.74, 0.86); g.fillStyle = pick([PAL.sage, PAL.sageDeep, '#9BA588']); g.beginPath(); g.moveTo(x, b - s * 1.7); g.lineTo(x - s * 0.45, b); g.lineTo(x + s * 0.45, b); g.fill(); }
+    for (let i = 0; i < 120; i++) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(R(0, w), R(0, h), R(1, 3), 0, 7); g.fill(); }
+  }).tex;
+  T.flame = canvasTex(128, 256, (g, w, h) => {
+    const grd = g.createRadialGradient(w / 2, h * 0.75, 4, w / 2, h * 0.6, h * 0.55);
+    grd.addColorStop(0, 'rgba(255,250,210,1)'); grd.addColorStop(0.25, 'rgba(255,190,60,.95)'); grd.addColorStop(0.6, 'rgba(255,90,20,.55)'); grd.addColorStop(1, 'rgba(255,40,0,0)');
+    g.fillStyle = grd; g.beginPath(); g.moveTo(w / 2, 0); g.quadraticCurveTo(w, h * 0.6, w / 2, h); g.quadraticCurveTo(0, h * 0.6, w / 2, 0); g.fill();
+  }).tex;
+  T.dot = canvasTex(64, 64, (g) => {
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, '#fff'); grd.addColorStop(0.4, 'rgba(255,255,255,.8)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  }).tex;
+  T.mailEmblem = canvasTex(512, 384, (g, w, h) => {
+    g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 40); g.fill();
+    // plain envelope placeholder — the team can drop in official brand artwork here
+    const x0 = 110, y0 = 70, x1 = w - 110, y1 = h - 110;
+    g.fillStyle = '#fdf6e8'; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = PAL.coralDeep;
+    g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(w / 2, (y0 + y1) / 2); g.lineTo(x1, y0); g.stroke();
+    g.fillStyle = PAL.coralDeep; g.beginPath(); g.arc(w / 2, (y0 + y1) / 2 + 6, 18, 0, 7); g.fill();
+    g.fillStyle = '#3c4043'; g.font = 'bold 52px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center';
+    g.fillText('Letters to Santa', w / 2, h - 36);
+  }).tex;
+  T.sign = canvasTex(512, 160, (g, w, h) => {
+    g.fillStyle = PAL.sage; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 70); g.fill();
+    g.fillStyle = PAL.cream; g.font = 'bold 66px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('✦ SKY ROOM ✦', w / 2, h / 2 + 4);
+  }).tex;
+  T.wraps = [
+    [PAL.coral, PAL.cream, 'dots'], [PAL.sage, PAL.cream, 'stripes'], [PAL.cream, PAL.coralDeep, 'stripes'],
+    [PAL.mint, PAL.sage, 'flakes'], ['#E7C77A', PAL.cream, 'dots'], [PAL.blush, PAL.coralDeep, 'flakes'],
+  ].map(([bg, fg, kind]) => rep(canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.strokeStyle = fg;
+    if (kind === 'dots') for (let y = 16; y < h; y += 42) for (let x = (y / 42) % 2 ? 37 : 16; x < w; x += 42) { g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); }
+    if (kind === 'stripes') { g.lineWidth = 14; for (let x = -h; x < w; x += 46) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + h, 0); g.stroke(); } }
+    if (kind === 'flakes') { g.lineWidth = 3; for (let y = 24; y < h; y += 64) for (let x = (y / 64) % 2 ? 56 : 24; x < w; x += 64) for (let a = 0; a < 3; a++) { g.beginPath(); g.moveTo(x + Math.cos(a) * 14, y + Math.sin(a) * 14); g.lineTo(x - Math.cos(a) * 14, y - Math.sin(a) * 14); g.stroke(); } }
+  }).tex));
+  T.rare = rep(canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#ff7a00'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,230,120,.65)';
+    for (let i = 0; i < 40; i++) { const x = R(0, w), y = R(0, h); g.beginPath(); for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2, r = k % 2 ? 4 : 10; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); }
+  }).tex);
+}
+
+// ---------- materials ----------
+const M = {};
+function buildMaterials() {
+  M.floor = std({ map: T.floor, roughness: 0.55 });
+  M.wall = std({ map: T.wall, roughness: 0.85 });
+  M.ceil = std({ map: T.ceil, roughness: 0.85 });
+  M.r2wall = std({ color: 0x1b2440, roughness: 0.95 });
+  M.r2ceil = std({ color: 0x05070f, roughness: 1 });
+  M.r2floor = std({ map: T.slate, roughness: 0.6 });
+  M.plaster = std({ map: T.brick, roughness: 0.95 });
+  M.snow = std({ map: T.snow, roughness: 0.95 });
+  M.siding = std({ map: T.siding, roughness: 0.8 });
+  M.metal = std({ color: 0xc9c5bc, metalness: 0.6, roughness: 0.35 });
+  M.darkMetal = std({ color: 0x8a867c, metalness: 0.4, roughness: 0.5 });
+  M.brass = std({ color: 0xd6b878, metalness: 0.85, roughness: 0.3 });
+  M.gold = std({ color: 0xf2c14e, metalness: 1, roughness: 0.25, emissive: 0x332200 });
+  M.walnut = std({ map: T.walnut, roughness: 0.55 });
+  M.lightWood = std({ map: T.lightWood, roughness: 0.6 });
+  M.enamelWhite = std({ color: 0xF3EEE4, roughness: 0.45 });
+  M.enamelRed = std({ color: 0xE8826E, roughness: 0.45 });
+  M.lockRed = std({ color: 0x8C9178, metalness: 0.1, roughness: 0.5 });
+  M.brick = std({ map: T.brick, roughness: 0.9 });
+  M.black = std({ color: 0x050505, roughness: 1 });
+  const felt = (color, sheen = 0xeef3e6) => new THREE.MeshPhysicalMaterial({ color, roughness: 1, sheen: 1, sheenColor: new THREE.Color(sheen), sheenRoughness: 0.6 });
+  M.pine = felt(0x7C8A68); M.pineLight = felt(0x93A07E);
+  M.feltSage = felt(0x8C9178); M.feltSageDeep = felt(0x6F7A5E); M.feltCoral = felt(0xF6A593, 0xffe6dd); M.feltCream = felt(0xF5F2EB, 0xffffff);
+  M.bark = std({ color: 0x4a2e1b, roughness: 0.95 });
+  M.white = std({ color: 0xFBF8F2, roughness: 0.7 });
+  M.cushion = felt(0x8C9178);
+  M.rare = std({ map: T.rare, roughness: 0.35, emissive: 0x3a1600 });
+  M.wraps = T.wraps.map((t) => std({ map: t, roughness: 0.5 }));
+  M.ribbonGold = std({ color: 0xf2c14e, metalness: 0.6, roughness: 0.3 });
+  M.ribbonRed = std({ color: 0xE8826E, roughness: 0.4 });
+  M.ribbonWhite = std({ color: 0xffffff, roughness: 0.4 });
+  M.sleighRed = std({ color: 0xE07A63, roughness: 0.4, metalness: 0.05 });
+  M.paper = std({ color: 0xF6A593, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
+  M.paperCream = std({ color: 0xF8F3EA, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
+  M.burlap = std({ color: 0x8d6e4a, roughness: 0.95 });
+}
+
+export function setupLook(E) {
+  const { scene, renderer } = E;
+  buildTextures();
+  buildMaterials();
+
+  // soft reflections for metal / enamel
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.25;
+  scene.background = new THREE.Color(0xC9D7E8); // soft winter sky over the courtyard
+  scene.fog = new THREE.FogExp2(0x0a1030, 0);
+
+  const add = (obj, collide = false) => {
+    scene.add(obj);
+    obj.traverse((m) => { if (m.isMesh && !(m.material?.isMeshBasicMaterial)) { m.castShadow = true; m.receiveShadow = true; } });
+    if (collide) E.colliders.push({ name: 'decor', box: new THREE.Box3().setFromObject(obj), enabled: true });
+    return obj;
+  };
+  const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+  const boxM = (sx, sy, sz, mat, x, y, z) => mesh(new THREE.BoxGeometry(sx, sy, sz), mat, x, y, z);
+
+  // ---------- 1. materials onto the Rhino geometry (by name) ----------
+  const setMat = (o, mat) => o.traverse((m) => {
+    if (!m.isMesh) return;
+    m.material = m.userData.ownMat ? mat.clone() : mat;
+    delete m.userData.baseEm;
+    m.castShadow = true; m.receiveShadow = true;
+  });
+  const rules = [
+    [/^room1_floor$/, M.floor, [2]], [/^room1_wall_/, M.wall, [2, 4]], [/^room1_ceiling$/, M.ceil, [1.5]],
+    [/^room2_floor$/, M.r2floor, [2]], [/^room2_wall_/, M.r2wall], [/^room2_ceiling$/, M.r2ceil],
+    [/^exit_floor$/, M.snow, [3]], [/^exit_wall_E$/, M.siding, [2]],
+    [/^conveyor_track$/, M.metal], [/^conveyor_hanger_/, M.darkMetal],
+    [/^int_present_orange$/, M.rare, [0.35]],
+    [/^mailbox_\d+_body$/, M.enamelWhite], [/^int_mailbox_\d+_lid$/, M.enamelRed],
+    [/^letter_table$/, M.walnut, [2]],
+    [/^lockbox_pedestal$/, M.walnut, [0.6]], [/^(lockbox_body|int_lockbox_lid)$/, M.lockRed], [/^int_keypad$/, M.darkMetal], [/^int_uv_flashlight$/, M.darkMetal],
+    [/^calendar_frame$/, M.walnut, [1]], [/^cal_month_DEC$/, M.enamelRed], [/^clock_face$/, M.brass], [/^int_clock_(hour|minute)$/, M.darkMetal],
+    [/^int_ampm_switch$/, M.darkMetal], [/^int_cal_day_/, M.enamelWhite],
+    [/^int_door_room2$/, M.walnut, [1]], [/^int_exit_door_[LR]$/, M.enamelRed],
+    [/^starmap_panel$/, M.walnut, [1]], [/^console_base$/, M.walnut, [0.8]],
+  ];
+  // detail parts carry their material in the name: "dtl_beams__walnut", "int_door_room2__brass_knob"
+  const TEXTURED = { walnut: 1, lightWood: 1, brick: 1, siding: 2, floor: 2 };
+  let decoy = 0;
+  for (const o of E.nodes) {
+    const name = o.name;
+    if (/^int_present_decoy_/.test(name)) { boxUV(o, 0.35); setMat(o, M.wraps[decoy++ % M.wraps.length]); continue; }
+    if (/^shrub_\d+$/.test(name) || name === 'sleigh_placeholder') { o.visible = false; continue; }
+    const tok = name.match(/__([a-zA-Z]+)/);
+    if (tok && M[tok[1]] && !Array.isArray(M[tok[1]])) { if (TEXTURED[tok[1]]) boxUV(o, TEXTURED[tok[1]]); setMat(o, M[tok[1]]); continue; }
+    for (const [re, mat, uv] of rules) if (re.test(name)) { if (uv) boxUV(o, ...uv); setMat(o, mat); break; }
+  }
+
+  // ---------- 2. lights ----------
+  const groups = { room1: [], room2: [], exit: [] };
+  const L = (light, zone, base) => { light.userData.base = base; light.intensity = base; groups[zone].push(light); scene.add(light); if (light.target) scene.add(light.target); return light; };
+  RectAreaLightUniformsLib.init();
+  // bright, soft daylight: sky fill + a skylight + window light, one soft shadow caster
+  const hemi = new THREE.HemisphereLight(0xfffaf2, 0xcdbfa6, 0.8); scene.add(hemi);
+  const area = (w, h, pos, look, base, color = 0xfff4e4) => {
+    const a = L(new THREE.RectAreaLight(color, 0, w, h), 'room1', base);
+    a.position.copy(pos); a.lookAt(look); return a;
+  };
+  area(4.2, 2.2, V(0, 3.97, -3.8), V(0, 0, -3.8), 4);
+  area(1.2, 1.5, V(-4.95, 1.75, -6.0), V(0, 1.2, -6.0), 4, 0xf0f5ff);
+  area(1.2, 1.5, V(-3.0, 1.75, -0.05), V(-3.0, 1.2, -4), 3, 0xf0f5ff);
+  area(1.2, 1.5, V(3.0, 1.75, -0.05), V(3.0, 1.2, -4), 3, 0xf0f5ff);
+  // skylight opening (bright sky panel framed in pale oak)
+  { const sky = canvasTex(512, 256, (g, w, h) => { const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, '#d9e7f3'); grd.addColorStop(1, '#f6efe6'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(R(0, w), R(0, h), R(40, 110), R(12, 26), 0, 0, 7); g.fill(); } }).tex;
+    const p = mesh(new THREE.PlaneGeometry(4.2, 2.2), new THREE.MeshBasicMaterial({ map: sky, color: new THREE.Color(1.15, 1.15, 1.15), fog: false }), 0, 3.985, -3.8);
+    p.rotation.x = Math.PI / 2; scene.add(p);
+    [[0, -2.65, 4.4, 0.1], [0, -4.95, 4.4, 0.1], [-2.15, -3.8, 0.1, 2.4], [2.15, -3.8, 0.1, 2.4]].forEach(([x, z, sx, sz]) => add(boxM(sx, 0.08, sz, M.walnut, x, 3.95, z)));
+  }
+  // paper pendant lamps (coral)
+  [[-2.6, -2.2], [2.6, -2.2], [-2.6, -6.3], [2.6, -6.3]].forEach(([x, z]) => {
+    add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.55), M.darkMetal, x, 3.72, z));
+    const shade = mesh(new THREE.SphereGeometry(0.22, 20, 14), std({ color: 0xF8D8CC, roughness: 0.9, emissive: 0xF6A593, emissiveIntensity: 0.5 }), x, 3.3, z);
+    shade.scale.y = 0.8; add(shade);
+    L(new THREE.PointLight(0xffd7b8, 0, 6, 1.6), 'room1', 1.6).position.set(x, 3.2, z);
+  });
+  // soft key from the skylight (casts the only shadows)
+  const key = L(new THREE.SpotLight(0xfff3e2, 0, 16, 1.25, 1.0, 1.0), 'room1', 38);
+  key.position.set(0.6, 3.95, -3.6); key.target.position.set(-0.4, 0, -4.4);
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 6;
+  const spotOn = (from, to, base, color = 0xfff0dc, angle = 0.42) => {
+    const s = L(new THREE.SpotLight(color, 0, 9, angle, 0.8, 1.4), 'room1', base);
+    s.position.copy(from); s.target.position.copy(to); return s;
+  };
+  const cal = E.worldCenter(E.get('calendar_frame'));
+  spotOn(V(cal.x, 3.75, cal.z + 2.2), cal, 4);
+
+  // ---------- 3. set dressing, room 1 ----------
+  // fairy lights + pine garland along the top of the walls
+  const bulbs = []; // {pos, color}
+  const poms = [];  // felt pom-poms on the garlands
+  const garland = (pts) => {
+    const curve = new THREE.CatmullRomCurve3(pts);
+    add(mesh(new THREE.TubeGeometry(curve, pts.length * 12, 0.06, 8, false), M.feltSage));
+    const n = Math.floor(curve.getLength() / 0.3);
+    for (let i = 0; i <= n; i++) {
+      const p = curve.getPointAt(i / n);
+      if (i % 2) poms.push({ p: p.clone().add(V(0, -0.07, 0)), c: pick([PAL.coral, PAL.coral, PAL.cream, PAL.blush]) });
+      else bulbs.push({ p: p.clone().add(V(0, -0.05, 0)), c: '#ffe2b0' });
+    }
+  };
+  const swag = (a, b, y, sag, segLen = 1.6) => {
+    const d = b.clone().sub(a), n = Math.max(1, Math.round(d.length() / segLen)), pts = [];
+    for (let i = 0; i <= n * 6; i++) { const t = i / (n * 6); const p = a.clone().addScaledVector(d, t); p.y = y - Math.sin(((t * n) % 1) * Math.PI) * sag; pts.push(p); }
+    garland(pts);
+  };
+  const gy = 3.72;
+  swag(V(-4.9, 0, -0.1), V(4.9, 0, -0.1), gy, 0.25);
+  swag(V(-4.9, 0, -7.9), V(4.9, 0, -7.9), gy, 0.25);
+  swag(V(-4.9, 0, -0.1), V(-4.9, 0, -7.9), gy, 0.25);
+  swag(V(4.9, 0, -0.1), V(4.9, 0, -7.9), gy, 0.25);
+  swag(V(-1.7, 0, -7.86), V(-0.3, 0, -7.86), 2.35, 0.18, 1.4); // over the sky-room door
+
+  // Christmas tree, front-right corner
+  const tree = new THREE.Group(); tree.position.set(4.2, 0, -0.85);
+  tree.add(mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.4, 10), M.bark, 0, 0.2, 0));
+  tree.add(mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.3, 24), std({ color: 0xE8826E, roughness: 0.7 }), 0, 0.15, 0));
+  [[0.72, 0.95, 0.75], [0.58, 0.85, 1.3], [0.44, 0.75, 1.8], [0.28, 0.6, 2.25]].forEach(([r, h, y]) => {
+    const g = new THREE.ConeGeometry(r, h, 14, 3);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const k = 1 + R(-0.12, 0.12); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+    g.computeVertexNormals();
+    tree.add(mesh(g, M.pine, 0, y, 0));
+  });
+  const orn = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 14, 10), std({ metalness: 0.05, roughness: 0.7 }), 46);
+  for (let i = 0; i < 46; i++) {
+    const t = rnd(), y = 0.45 + t * 1.85, r = (1 - t) * 0.66 + 0.06, a = R(0, Math.PI * 2);
+    orn.setMatrixAt(i, new THREE.Matrix4().makeTranslation(Math.cos(a) * r, y, Math.sin(a) * r));
+    orn.setColorAt(i, new THREE.Color(pick(SOFT)));
+  }
+  tree.add(orn);
+  const star = new THREE.Shape();
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 + Math.PI / 2, r = k % 2 ? 0.07 : 0.17; k ? star.lineTo(Math.cos(a) * r, Math.sin(a) * r) : star.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  tree.add(mesh(new THREE.ExtrudeGeometry(star, { depth: 0.04, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01 }), M.paper, 0, 2.62, -0.02));
+  add(tree, true);
+  
+  for (let i = 0; i < 40; i++) { const t = i / 40, y = 0.5 + t * 1.75, r = (1 - t) * 0.7 + 0.1, a = t * Math.PI * 12; bulbs.push({ p: V(4.2 + Math.cos(a) * r, y, -0.85 + Math.sin(a) * r), c: '#ffe2b0' }); }
+  // presents under the tree
+  const gift = (x, z, s, mat, rot = 0, y = 0) => {
+    const g = new THREE.Group(); g.position.set(x, y + s.y / 2, z); g.rotation.y = rot;
+    g.add(mesh(new THREE.BoxGeometry(s.x, s.y, s.z), mat));
+    const rib = pick([M.ribbonGold, M.ribbonRed, M.ribbonWhite]);
+    g.add(mesh(new THREE.BoxGeometry(s.x + 0.01, s.y + 0.01, 0.05), rib));
+    g.add(mesh(new THREE.BoxGeometry(0.05, s.y + 0.01, s.z + 0.01), rib));
+    const bow = new THREE.TorusGeometry(0.045, 0.014, 6, 14);
+    const b1 = mesh(bow, rib, -0.04, s.y / 2 + 0.03, 0); b1.rotation.set(0, Math.PI / 2, 0.6);
+    const b2 = mesh(bow, rib, 0.04, s.y / 2 + 0.03, 0); b2.rotation.set(0, Math.PI / 2, -0.6);
+    g.add(b1, b2);
+    return add(g);
+  };
+  [[3.6, -0.5], [4.7, -1.4], [3.7, -1.3], [4.75, -0.35]].forEach(([x, z]) => gift(x, z, V(R(0.25, 0.4), R(0.18, 0.32), R(0.25, 0.4)), pick(M.wraps), R(0, 1)));
+  // gift piles under both ends of the conveyor
+  const pile = (cx, cz) => { for (let i = 0; i < 6; i++) { const s = V(R(0.25, 0.45), R(0.2, 0.4), R(0.25, 0.45)); gift(cx + R(-0.35, 0.35), cz + R(-0.3, 0.3), s, pick(M.wraps), R(0, 1.5), i > 3 ? 0.35 : 0); } };
+  pile(-4.45, -4.9);
+  pile(4.45, -3.5);
+
+  // fireplace on the east wall
+  const fp = new THREE.Group();
+  fp.add(boxM(0.45, 1.3, 1.6, M.plaster, 4.78, 0.65, -2.5));
+  fp.add(boxM(0.62, 0.1, 1.9, M.walnut, 4.7, 1.35, -2.5));
+  fp.add(boxM(0.75, 0.06, 1.9, std({ color: 0xd8cfc0, roughness: 0.8 }), 4.63, 0.03, -2.5));
+  const mouth = mesh(new THREE.CircleGeometry(0.42, 32, 0, Math.PI), std({ color: 0x3a2f28, roughness: 1 }), 4.553, 0.08, -2.5); mouth.rotation.y = -Math.PI / 2; fp.add(mouth);
+  [[-0.15, 0.4], [0.12, -0.3]].forEach(([dz, rot]) => { const log = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), M.bark, 4.48, 0.12, -2.5 + dz); log.rotation.set(Math.PI / 2, 0, rot); fp.add(log); });
+  [PAL.coral, PAL.sage, PAL.cream].forEach((c, i) => { // stockings
+    const s = new THREE.Group(); s.position.set(4.38, 1.12, -3.0 + i * 0.5);
+    s.add(boxM(0.04, 0.32, 0.14, std({ color: c, roughness: 0.9 }), 0, 0, 0));
+    s.add(boxM(0.04, 0.1, 0.2, std({ color: c, roughness: 0.9 }), 0, -0.13, -0.05));
+    s.add(boxM(0.05, 0.07, 0.16, M.white, 0, 0.15, 0));
+    fp.add(s);
+  });
+  add(fp, true);
+  const flames = [0, 1, 2].map((i) => {
+    const f = mesh(new THREE.PlaneGeometry(0.26, 0.4), new THREE.MeshBasicMaterial({ map: T.flame, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: new THREE.Color(1.6, 1.6, 1.6), side: THREE.DoubleSide }), 4.5, 0.28, -2.5 + (i - 1) * 0.13);
+    f.rotation.y = -Math.PI / 2 + (i - 1) * 0.5;
+    scene.add(f); return f;
+  });
+  const fire = L(new THREE.PointLight(0xff9a5a, 0, 5, 1.5), 'room1', 2.5); fire.position.set(4.3, 0.45, -2.5);
+
+  // windows (night outside)
+  const windowAt = (pos, rotY) => {
+    const g = new THREE.Group(); g.position.copy(pos); g.rotation.y = rotY;
+    const pane = mesh(new THREE.PlaneGeometry(1.2, 1.5), new THREE.MeshBasicMaterial({ map: T.nightWindow, fog: false }), 0, 0, 0.002);
+    g.add(pane);
+    const fr = std({ color: 0xFBF8F2, roughness: 0.6 });
+    g.add(boxM(1.36, 0.08, 0.1, fr, 0, 0.79, 0.04), boxM(1.36, 0.08, 0.1, fr, 0, -0.79, 0.04), boxM(0.08, 1.66, 0.1, fr, -0.64, 0, 0.04), boxM(0.08, 1.66, 0.1, fr, 0.64, 0, 0.04));
+    g.add(boxM(0.04, 1.5, 0.06, fr, 0, 0, 0.03), boxM(1.2, 0.04, 0.06, fr, 0, 0.1, 0.03));
+    g.add(boxM(1.5, 0.06, 0.24, M.walnut, 0, -0.84, 0.1));
+    g.add(boxM(1.2, 0.05, 0.05, M.white, 0, -0.72, 0.02)); // snow on the outside sill
+    add(g);
+  };
+  windowAt(V(-4.995, 1.75, -6.0), Math.PI / 2);
+  windowAt(V(-3.0, 1.75, -0.005), Math.PI);
+  windowAt(V(3.0, 1.75, -0.005), Math.PI);
+
+  // rug, sign, candy canes
+  const rug = mesh(new THREE.CircleGeometry(1.3, 48), std({ map: T.rug.tex ?? T.rug, roughness: 1 }), 1.2, 0.006, -2.8); rug.rotation.x = -Math.PI / 2; add(rug);
+  const sign = mesh(new THREE.PlaneGeometry(1.3, 0.4), std({ map: T.sign, roughness: 0.6 }), -1.0, 2.62, -7.98); add(sign);
+  const caneTex = rep(canvasTex(64, 256, (g, w, h) => { g.fillStyle = PAL.cream; g.fillRect(0, 0, w, h); g.fillStyle = PAL.coralDeep; for (let y = -w; y < h; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + 32); g.lineTo(w, y + 52); g.lineTo(0, y + 20); g.fill(); } }).tex);
+  [-1.9, -0.1].forEach((x) => {
+    const c = new THREE.Group(); c.position.set(x, 0, -7.75);
+    c.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.7, 16), std({ map: caneTex, roughness: 0.6 }), 0, 0.85, 0));
+    const hook = mesh(new THREE.TorusGeometry(0.15, 0.06, 12, 24, Math.PI), std({ map: caneTex, roughness: 0.6 }), x < -1 ? -0.15 : 0.15, 1.7, 0);
+    c.add(hook); add(c);
+  });
+
+  // origami birds hanging from the ceiling (they glide gently)
+  const birds = [];
+  const birdGeo = (pts, tris) => { const g = new THREE.BufferGeometry(); const a = []; tris.forEach((t) => t.forEach((i) => a.push(...pts[i]))); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); g.computeVertexNormals(); return g; };
+  const makeBird = (pos, scale, mat, phase) => {
+    const b = new THREE.Group(); b.position.copy(pos); b.scale.setScalar(scale);
+    const P = [[0.55, 0.02, 0], [-0.45, 0.06, 0], [0.05, 0.14, 0], [0.05, -0.1, 0], [0.05, 0, 0.08], [0.05, 0, -0.08], [-0.8, 0.18, 0.13], [-0.8, 0.18, -0.13], [0.62, 0.05, 0], [0.42, 0.12, 0]];
+    b.add(new THREE.Mesh(birdGeo(P, [[0, 2, 4], [0, 4, 3], [1, 4, 2], [1, 3, 4], [0, 5, 2], [0, 3, 5], [1, 2, 5], [1, 5, 3], [1, 6, 7], [0, 9, 8]]), mat));
+    const wing = (sgn) => { const w = new THREE.Group(); w.position.set(0, 0.1, 0.03 * sgn);
+      w.add(new THREE.Mesh(birdGeo([[0.18, 0, 0], [-0.18, 0, 0], [0.0, 0.06, 0.38 * sgn], [-0.22, 0.2, 0.8 * sgn]], [[0, 1, 2], [1, 3, 2]]), mat)); b.add(w); return w; };
+    const wl = wing(1), wr = wing(-1);
+    const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 4 - pos.y), M.white); thread.position.set(pos.x, (4 + pos.y) / 2, pos.z); scene.add(thread);
+    add(b); birds.push({ b, wl, wr, phase, base: pos.clone(), thread });
+  };
+  makeBird(V(1.6, 2.75, -1.9), 1.6, M.paper, 0);
+  makeBird(V(-2.2, 2.95, -1.6), 1.2, M.paperCream, 1.7);
+  makeBird(V(-0.6, 3.05, -6.4), 1.0, M.paper, 3.1);
+  // paper stars on threads
+  const starShape = new THREE.Shape();
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2 + Math.PI / 2, r = k % 2 ? 0.05 : 0.12; k ? starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r) : starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  const starG = new THREE.ExtrudeGeometry(starShape, { depth: 0.02, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1 });
+  const stars = [];
+  [[3.2, 2.9, -1.4], [3.8, 3.2, -2.2], [-3.6, 3.0, -2.8], [-1.2, 3.3, -3.0], [2.2, 3.25, -5.6], [-3.2, 3.15, -6.2], [0.6, 3.35, -1.2]].forEach(([x, y, z], i) => {
+    const st = mesh(starG, i % 2 ? M.paper : M.paperCream, x, y, z); add(st); stars.push(st);
+    const th = mesh(new THREE.CylinderGeometry(0.002, 0.002, 4 - y - 0.12), M.white, x, (4 + y + 0.12) / 2, z); scene.add(th);
+  });
+  // oversized felt paddle plants (like the reference), coral felt flowers
+  const paddleGeo = new THREE.SphereGeometry(1, 24, 16);
+  const feltPlant = (x, z, s, { flowers = 2, tall = 1 } = {}) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z);
+    const grow = (px, py, pz, sx, sy, rz, ry, depth) => {
+      const m = mesh(paddleGeo, depth % 2 ? M.feltSage : M.feltSageDeep, px, py, pz);
+      m.scale.set(sx, sy, sx * 0.32); m.rotation.set(0, ry, rz); g.add(m);
+      if (depth >= 2) return;
+      const n = depth === 0 ? 3 : 2;
+      for (let k = 0; k < n; k++) {
+        const ang = rz + R(-0.7, 0.7), r = sy * 0.9;
+        grow(px - Math.sin(ang) * r * 0.9, py + Math.cos(ang) * r * 1.5, pz + R(-0.08, 0.08), sx * 0.78, sy * 0.78, ang * 0.9, ry + R(-0.9, 0.9), depth + 1);
+      }
+    };
+    grow(0, 0.32 * s * tall, 0, 0.22 * s, 0.34 * s * tall, 0, R(0, 3), 0);
+    for (let f = 0; f < flowers; f++) {
+      const fl = new THREE.Group(); fl.position.set(R(-0.35, 0.35) * s, R(0.15, 0.35) * s, R(-0.3, 0.3) * s);
+      for (let k = 0; k < 7; k++) { const pe = mesh(paddleGeo, M.feltCoral, 0, 0.08 * s, 0); pe.scale.set(0.07 * s, 0.16 * s, 0.03 * s); const a = (k / 7) * Math.PI * 2; pe.position.set(Math.cos(a) * 0.06 * s, 0.1 * s, Math.sin(a) * 0.06 * s); pe.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); fl.add(pe); }
+      fl.add(mesh(new THREE.SphereGeometry(0.035 * s, 10, 8), M.feltCream, 0, 0.12 * s, 0));
+      g.add(fl);
+    }
+    add(g); E.addOccluder(g);
+    return g;
+  };
+  feltPlant(0.55, -7.35, 1.5, { flowers: 2, tall: 1.2 });
+  E.colliders.push({ name: 'decor', box: new THREE.Box3(V(0.15, 0, -7.8), V(0.95, 2, -6.9)), enabled: true });
+
+  // ---------- 4. hero props ----------
+  // felt plants replacing the greybox shrubs (Sam's frames hide among them)
+  for (let i = 1; i <= 9; i++) {
+    const o = E.named[`shrub_0${i}`]; if (!o) continue;
+    const b = new THREE.Box3().setFromObject(o), c = b.getCenter(V()), r = b.getSize(V()).x / 2;
+    feltPlant(c.x, c.z, r * 1.9, { flowers: i % 2 ? 2 : 1, tall: 0.9 });
+  }
+
+  // present ribbons
+  const ribbonOn = (obj, mat) => {
+    const g = obj.parent, s = new THREE.Box3().setFromObject(obj).getSize(V());
+    g.add(mesh(new THREE.BoxGeometry(s.x + 0.012, s.y + 0.012, 0.06), mat));
+    g.add(mesh(new THREE.BoxGeometry(0.06, s.y + 0.012, s.z + 0.012), mat));
+    const bow = new THREE.TorusGeometry(0.06, 0.018, 6, 14);
+    const b1 = mesh(bow, mat, -0.05, s.y / 2 + 0.04, 0); b1.rotation.set(0, Math.PI / 2, 0.6);
+    const b2 = mesh(bow, mat, 0.05, s.y / 2 + 0.04, 0); b2.rotation.set(0, Math.PI / 2, -0.6);
+    g.add(b1, b2);
+    g.traverse((m) => { if (m.isMesh && !m.material.isMeshBasicMaterial) { m.castShadow = true; } });
+  };
+  ribbonOn(E.get('int_present_orange'), M.ribbonGold);
+  for (let i = 1; i <= 4; i++) { const d = E.named[`int_present_decoy_0${i}`]; if (d) ribbonOn(d, pick([M.ribbonGold, M.ribbonRed, M.ribbonWhite])); }
+
+  // mailboxes: emblem plate (slot, flag, hinges are modelled in Rhino)
+  for (let i = 1; i <= 3; i++) {
+    const body = E.named[`mailbox_0${i}_body`]; if (!body) continue;
+    const b = new THREE.Box3().setFromObject(body), c = b.getCenter(V());
+    add(mesh(new THREE.PlaneGeometry(0.56, 0.36), std({ map: T.mailEmblem, roughness: 0.4 }), c.x, 1.06, b.max.z + 0.004));
+  }
+
+  // keypad glow (front face of the keypad)
+  { const kp = new THREE.Box3().setFromObject(E.get('int_keypad'));
+    const keys = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#111'; g.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { g.fillStyle = '#9be7a9'; g.fillRect(14 + c * 36, 10 + r * 29, 28, 22); } }).tex;
+    add(mesh(new THREE.PlaneGeometry((kp.max.x - kp.min.x) * 0.9, (kp.max.y - kp.min.y) * 0.9), new THREE.MeshBasicMaterial({ map: keys, toneMapped: false, color: new THREE.Color(1.4, 1.4, 1.4) }), (kp.min.x + kp.max.x) / 2, (kp.min.y + kp.max.y) / 2, kp.max.z + 0.002));
+  }
+  // purple lens on the flashlight
+  { const f = E.get('int_uv_flashlight'); const fb = new THREE.Box3().setFromObject(f);
+    const lens = mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.01, 16), glow(0x9b5cff, 2), fb.max.x + 0.004, (fb.min.y + fb.max.y) / 2, (fb.min.z + fb.max.z) / 2);
+    lens.rotation.z = Math.PI / 2; f.add(lens); }
+
+  // ---------- 5. room 2: night sky room ----------
+  const cladR2 = std({ color: 0x161d3b, roughness: 0.95 });
+  const plane = (w, h, mat, x, y, z, ry) => { const p = mesh(new THREE.PlaneGeometry(w, h), mat, x, y, z); p.rotation.y = ry; p.receiveShadow = true; scene.add(p); return p; };
+  plane(4.4, 3.5, cladR2, -3.8, 1.75, -8.205, Math.PI);
+  plane(0.4, 3.5, cladR2, -0.2, 1.75, -8.205, Math.PI);
+  plane(1.2, 1.3, cladR2, -1.0, 2.85, -8.205, Math.PI);
+  // console buttons glow + arrow glyphs
+  const glyph = (ch, col) => canvasTex(128, 128, (g, w, h) => { g.fillStyle = col; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 64, 70); }).tex;
+  const BTN = { up: ['↑', '#4285f4'], right: ['→', '#34a853'], down: ['↓', '#fbbc04'], left: ['←', '#ea4335'], reset: ['↺', '#5f6368'] };
+  for (const [n, [ch, col]] of Object.entries(BTN)) {
+    const o = E.named['int_btn_' + n]; if (!o) continue;
+    const b = new THREE.Box3().setFromObject(o), c = b.getCenter(V());
+    setMat(o, std({ color: col, emissive: col, emissiveIntensity: 0.6, roughness: 0.4 }));
+    const p = mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshBasicMaterial({ map: glyph(ch, col), toneMapped: false, transparent: true, color: new THREE.Color(1.6, 1.6, 1.6) }), c.x, b.max.y + 0.002, c.z);
+    p.rotation.x = -Math.PI / 2; scene.add(p); o.parent.attach(p);
+  }
+  L(new THREE.PointLight(0x5b8cff, 0, 3.5, 1.5), 'room2', 1.4).position.set(-3, 1.3, -11);
+  L(new THREE.PointLight(0x9fb4ff, 0, 4, 1.5), 'room2', 0.8).position.set(-5.3, 1.7, -11);
+
+  // ---------- 6. exit courtyard (outdoors, snowing) ----------
+  plane(5.8, 4, M.siding, 3.1, 2, -8.205, Math.PI);
+  plane(5.8, 4, M.siding, 3.1, 2, -13.995, 0);
+  plane(2.2, 4, M.siding, 0.205, 2, -9.3, Math.PI / 2);
+  plane(2.4, 4, M.siding, 0.205, 2, -12.8, Math.PI / 2);
+  plane(1.2, 1.6, M.siding, 0.205, 3.2, -11.0, Math.PI / 2);
+  scene.children.filter((c) => c.isMesh && c.material === M.siding).forEach((p) => boxUV(p, 2));
+  [[0.7, -13.5], [5.5, -13.5], [5.5, -8.7]].forEach(([x, z]) => {
+    const lamp = new THREE.Group(); lamp.position.set(x, 0, z);
+    lamp.add(mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.4, 16), M.feltSageDeep, 0, 1.2, 0));
+    lamp.add(mesh(new THREE.SphereGeometry(0.2, 20, 14), std({ color: 0xF8D8CC, emissive: 0xF6A593, emissiveIntensity: 0.6, roughness: 0.9 }), 0, 2.55, 0));
+    
+    add(lamp);
+    L(new THREE.PointLight(0xffd2b0, 0, 7, 1.5), 'exit', 2.5).position.set(x, 2.5, z);
+  });
+  const moon = L(new THREE.DirectionalLight(0xfff4e8, 0), 'exit', 1.5); moon.position.set(-2, 10, -6); moon.target.position.set(3, 0, -11);
+  L(new THREE.HemisphereLight(0xdfe8f5, 0xd8cfc0, 0), 'exit', 0.7);
+  swag(V(0.4, 0, -8.4), V(5.8, 0, -8.4), 3.4, 0.35, 1.8);
+  swag(V(0.4, 0, -13.8), V(5.8, 0, -13.8), 3.4, 0.35, 1.8);
+  // snow falling + stars overhead
+  const snowN = 900, snowPos = new Float32Array(snowN * 3);
+  for (let i = 0; i < snowN; i++) { snowPos[i * 3] = R(0.2, 6); snowPos[i * 3 + 1] = R(0, 9); snowPos[i * 3 + 2] = R(-14, -8.2); }
+  const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+  const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ map: T.dot, size: 0.06, transparent: true, depthWrite: false, color: 0xffffff, fog: false }));
+  scene.add(snow);
+  // all fairy bulbs as one instanced mesh
+  const bulbMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.022, 8, 6), new THREE.MeshBasicMaterial({ toneMapped: false }), bulbs.length);
+  const baseCols = [];
+  bulbs.forEach((b, i) => {
+    bulbMesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(b.p.x, b.p.y, b.p.z));
+    const c = new THREE.Color(b.c).multiplyScalar(1.6); baseCols.push(c); bulbMesh.setColorAt(i, c);
+  });
+  scene.add(bulbMesh);
+  // a few coloured fills so the bulbs actually tint the walls
+  const pomMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 12, 8), M.feltCream, poms.length);
+  poms.forEach((q, i) => { pomMesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(q.p.x, q.p.y, q.p.z)); pomMesh.setColorAt(i, new THREE.Color(q.c)); });
+  add(pomMesh);
+
+  // every Rhino mesh casts/receives shadows
+  scene.traverse((m) => { if (m.isMesh && !(m.material?.isMeshBasicMaterial)) { m.castShadow = true; m.receiveShadow = true; } });
+
+  // ---------- per-frame ----------
+  const level = { room1: 1, room2: 1, exit: 0.3 };
+  let tw = 0, t = 0;
+  const tmpC = new THREE.Color();
+  return {
+    update(dt, zone) {
+      t += dt;
+      const target = { room1: zone === 'room2' ? 0.04 : zone === 'exit' ? 0.35 : 1, room2: 1, exit: zone === 'exit' || (E.game?.step ?? 0) >= 7 ? 1 : zone === 'room2' ? 0 : 0.3 };
+      for (const k of Object.keys(level)) {
+        level[k] += (target[k] - level[k]) * Math.min(1, dt * 3);
+        for (const l of groups[k]) l.intensity = l.userData.base * level[k];
+      }
+      hemi.intensity = 0.8 * Math.max(level.room1, level.exit * 0.8) + 0.02;
+      birds.forEach((q) => {
+        const k = t * 0.35 + q.phase;
+        q.b.position.set(q.base.x + Math.sin(k) * 0.15, q.base.y + Math.sin(k * 2.1) * 0.05, q.base.z + Math.cos(k) * 0.1);
+        q.b.rotation.y = -k * 0.25; q.thread.position.x = q.b.position.x; q.thread.position.z = q.b.position.z;
+        const flap = Math.sin(t * 1.6 + q.phase) * 0.25; q.wl.rotation.x = -flap; q.wr.rotation.x = flap;
+      });
+      stars.forEach((st, i) => { st.rotation.y = t * 0.3 + i; });
+      // fire flicker
+      fire.intensity = fire.userData.base * level.room1 * (0.8 + 0.25 * Math.sin(t * 13) * Math.sin(t * 7.3) + 0.1 * Math.random());
+      flames.forEach((f, i) => { f.scale.y = 0.85 + 0.25 * Math.abs(Math.sin(t * (6 + i * 1.7) + i)); f.scale.x = 0.9 + 0.1 * Math.sin(t * 9 + i); });
+      // fairy light twinkle
+      tw += dt;
+      if (tw > 0.12) {
+        tw = 0;
+        for (let k = 0; k < 12; k++) { const i = Math.floor(Math.random() * bulbs.length); tmpC.copy(baseCols[i]).multiplyScalar(Math.random() < 0.5 ? 0.35 : 1); bulbMesh.setColorAt(i, tmpC); }
+        bulbMesh.instanceColor.needsUpdate = true;
+      }
+      // snow
+      const p = snowGeo.attributes.position;
+      for (let i = 0; i < snowN; i++) {
+        let y = p.getY(i) - dt * (0.5 + (i % 7) * 0.06);
+        if (y < 0) y = 9;
+        p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t + i) * dt * 0.08);
+      }
+      p.needsUpdate = true;
+      // the lost-in-fog sky room
+      scene.fog.density += ((zone === 'room2' ? 0.05 : 0) - scene.fog.density) * Math.min(1, dt * 2);
+    },
+  };
+}
