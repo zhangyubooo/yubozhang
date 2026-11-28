@@ -1,6 +1,7 @@
 // Puzzle logic for the 7 steps + the Pixel camera.
 import * as THREE from 'three';
 import * as TX from './textures.js';
+import { Character, LOOKS, renderSamFrames } from './sam.js';
 
 const CODE = '3817';
 const MEETING = { day: 24, hour: 11, pm: true };
@@ -20,7 +21,7 @@ const OBJECTIVES = {
 const HINTS = {
   1: 'Right-click to raise your Pixel, then left-click to take a photo of me!',
   2: 'Normal photos are too slow for that spinning present. Press 2 for Magic Capture and keep it in frame while it records.',
-  3: 'I sometimes hide in the bushes in the front-left corner… photograph every bit of me you find!',
+  3: "I've been rushing around all day… I think I left bits of myself among the felt plants in the front-left corner. Photograph every one!",
   4: 'Your Magic Capture photo has a code on the tag (G opens Photos). Try it on the lockbox, then shine the UV light (F) on the letters.',
   5: "Santa's notes give the date and his last stop. Add the hour he needs to get back.",
   6: 'Face the star map, look up with Night Sight (3), and compare how each constellation is turned.',
@@ -86,8 +87,15 @@ export class Game {
 
   buildCharacters() {
     const E = this.E;
-    this.sam = this.cutout(TX.elf({ label: 'SAM', gift: true }), 0.9, 1.4, E.markerPos('marker_sam_intro'));
+    this.samChar = new Character(LOOKS.sam);
+    this.samChar.placeAt(E.markerPos('marker_sam_intro'), Math.PI);
+    this.samChar.holdPresent(true);
+    E.scene.add(this.samChar.root);
+    this.sam = this.samChar.root;
+    this.chars = [this.samChar];
     E.addOccluder(this.sam);
+    E.addClickable(this.sam, 'Talk to Sam', () => this.talkToSam());
+    this.samLine = 0;
   }
 
   buildPresents() {
@@ -111,9 +119,10 @@ export class Game {
 
   buildFrames() {
     const E = this.E;
+    this._frames = renderSamFrames(E.renderer);
     this.frameMeshes = [0, 1, 2].map((i) => {
       const p = E.markerPos(`marker_frame_0${i + 1}`);
-      const t = TX.samFrame(i);
+      const t = this._frames[i];
       const m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.6), new THREE.MeshStandardMaterial({ map: t.tex, side: THREE.DoubleSide, roughness: 0.85 }));
       m.position.set(p.x, Math.max(p.y + 0.15, 0.3), p.z);
       m.userData.url = t.canvas.toDataURL();
@@ -263,15 +272,17 @@ export class Game {
     this.sleigh.visible = false;
     this.exitL = E.pivotize(E.get('int_exit_door_L'), E.markerPos('pivot_exit_door_L'));
     this.exitR = E.pivotize(E.get('int_exit_door_R'), E.markerPos('pivot_exit_door_R'));
-    const colors = [['#8C9178', '#E8826E'], ['#E9C7B8', '#6F7A5E'], ['#A9B79A', '#F6A593'], ['#F6A593', '#8C9178']];
-    this.crowd = [1, 2, 3, 4].map((i) => {
-      const m = this.cutout(TX.elf({ body: colors[i - 1][0], hat: colors[i - 1][1], label: 'ELF' }), 0.7, 1.1, E.markerPos(`marker_elf_0${i}`));
-      m.visible = false; return m;
+    this.crowdChars = [LOOKS.elfA, LOOKS.elfB, LOOKS.elfC, LOOKS.elfD].map((look, i) => {
+      const c = new Character(look);
+      c.placeAt(E.markerPos(`marker_elf_0${i + 1}`), 0);
+      c.root.visible = false; E.scene.add(c.root); this.chars.push(c);
+      return c;
     });
-    const sp = E.markerPos('marker_santa');
-    this.santa = this.cutout(TX.elf({ body: '#E07A63', hat: '#E07A63', label: 'SANTA', santa: true }), 1.1, 1.8, sp);
-    this.santa.visible = false;
-    this.crowd.push(this.santa);
+    this.santaChar = new Character(LOOKS.santa);
+    this.santaChar.placeAt(E.markerPos('marker_santa'), Math.PI);
+    this.santaChar.root.visible = false; E.scene.add(this.santaChar.root); this.chars.push(this.santaChar);
+    this.santa = this.santaChar.root;
+    this.crowd = [...this.crowdChars.map((c) => c.root), this.santa];
     this.crowd.forEach((m) => E.addOccluder(m));
   }
 
@@ -280,11 +291,31 @@ export class Game {
     if (this.step) return;
     this.startTime = performance.now();
     this.enterStep(1);
-    const say = (t, ms) => this.ui.say('Sam', t, ms);
+    const say = (t, ms) => this.samSay(t, ms);
     say("Hi! I'm Sam, one of Santa's elves. Welcome to the workshop!");
     say("Something's off tonight — Christmas might be in trouble.");
     say('Photograph anything suspicious, collect clues, and solve the puzzles. Your Pixel is your best tool.', 4500);
     say('Let\'s practise: right-click to raise your Pixel and take a photo of me.', 5000);
+  }
+
+  samSay(text, ms = 3800) { this.ui.say('Sam', text, ms); this.samChar.talk(ms / 1000); }
+  talkToSam() {
+    const LINES = {
+      1: ['Over here! Right-click to raise your Pixel and take my photo.'],
+      2: ["Busy, busy! These presents won't wrap themselves.", 'That orange one up on the line? Rare. Very rare.'],
+      3: ["I'm sure I'm forgetting something… what was it?", "I've been rushing around all day — bits of me are probably all over the workshop."],
+      4: ['Letters, letters, so many letters…', 'Santa always hides his schedule somewhere clever.'],
+      5: ['Did you work it out? Put it on the big calendar!'],
+      6: ['Hurry — Santa needs you in the sky room!'],
+      7: ['We did it! Picture time!'],
+    };
+    const key = Math.min(7, Math.floor(this.step)) || 1;
+    const opts = LINES[key];
+    const line = opts[this.samLine++ % opts.length];
+    const wasWorking = this.samChar.mode === 'work';
+    if (wasWorking) this.samChar.idle();
+    this.samSay(line, 3200);
+    if (wasWorking) setTimeout(() => { if (this.samChar.mode === 'idle' && this.step >= 2 && this.step <= 4) this.samChar.work(this.samWorkYaw); }, 3300);
   }
 
   enterStep(n) {
@@ -438,11 +469,13 @@ export class Game {
   // ================= steps =================
   samPhotographed() {
     this.progress();
-    this.ui.say('Sam', 'Nice shot! Okay, I have to run — psst, see that orange present up on the line? That one\'s special.', 5000);
+    this.samSay("Nice shot! Okay, back to wrapping — psst, see that orange present up on the line? That one's special.", 5000);
+    this.samWorkYaw = Math.atan2(0.65, 0.4);
     setTimeout(() => {
-      this.sam.visible = false;
+      this.samChar.holdPresent(false);
+      this.samChar.walkTo([new THREE.Vector3(3.8, 0, -3.9)], () => this.samChar.work(this.samWorkYaw));
       this.enterStep(2);
-    }, 4000);
+    }, 3500);
   }
 
   checkFrames() {
@@ -545,16 +578,18 @@ export class Game {
   meetingScheduled() {
     const { E, ui } = this;
     const p = E.markerPos('marker_sam_thanks');
-    this.sam.position.set(p.x, this.sam.position.y, p.z);
-    this.sam.visible = true;
-    ui.say('Sam', 'You found it! Dec 24, 11 PM — I would have missed Santa completely. THANK YOU!', 4500);
-    setTimeout(() => {
-      ui.message('Santa', 'Ho ho… oh no. The fog is so thick I can\'t find the workshop! Can anyone guide my sleigh? 🦌');
-      ui.say('Sam', 'Santa\'s lost?! Quick — the sky room is open. Guide him home!', 4500);
-      this.anim(1.2, (t) => { this.doorRoom2.rotation.y = 1.45 * t; });
-      E.setCollider('door_room2', false);
-      this.enterStep(6);
-    }, 4800);
+    this.samSay('Wait — is that the email? Coming!', 2200);
+    this.samChar.walkTo([new THREE.Vector3(1.0, 0, -5.4), new THREE.Vector3(p.x, 0, p.z)], () => {
+      this.samChar.idle();
+      this.samSay('You found it! Dec 24, 11 PM — I would have missed Santa completely. THANK YOU!', 4500);
+      setTimeout(() => {
+        ui.message('Santa', "Ho ho… oh no. The fog is so thick I can't find the workshop! Can anyone guide my sleigh? 🦌");
+        this.samSay("Santa's lost?! Quick — the sky room is open. Guide him home!", 4500);
+        this.anim(1.2, (t) => { this.doorRoom2.rotation.y = 1.45 * t; });
+        E.setCollider('door_room2', false);
+        this.enterStep(6);
+      }, 4800);
+    }, 1.7);
   }
 
   pressButton(n, g) {
@@ -583,8 +618,12 @@ export class Game {
       this.anim(1.4, (t) => { this.exitL.rotation.y = -1.45 * t; this.exitR.rotation.y = 1.45 * t; });
       E.setCollider('exit_doors', false);
       this.crowd.forEach((m) => { m.visible = true; });
+      this.crowdChars.forEach((c) => c.cheer());
       const sp = E.markerPos('marker_santa');
-      this.sam.position.set(sp.x - 1.1, this.sam.position.y, sp.z);
+      this.samChar.placeAt(new THREE.Vector3(sp.x - 1.1, 0, sp.z), Math.PI);
+      this.samChar.cheer();
+      if (!this.crowd.includes(this.sam)) this.crowd.push(this.sam);
+      this.santaChar.talk(5);
       ui.say('Santa', 'Ho ho ho! You saved Christmas! Come here — let\'s take a picture together!', 5000);
       this.enterStep(7);
     });
@@ -622,6 +661,7 @@ export class Game {
     for (let i = 1; i < this.beltItems.length; i++) this.beltItems[i].rotation.y += dt * 0.5;
     // cut-outs face the player
     for (const m of this.billboards) m.rotation.y = Math.atan2(cam.position.x - m.position.x, cam.position.z - m.position.z);
+    for (const c of this.chars) c.update(dt, cam);
     // tweens
     for (const a of this.anims) { a.t = Math.min(1, a.t + dt / a.dur); a.fn(a.t); if (a.t >= 1) a.done?.(); }
     this.anims = this.anims.filter((a) => a.t < 1);
