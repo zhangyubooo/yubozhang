@@ -17,77 +17,136 @@ export const LOOKS = {
 
 function m(geo, mat, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; }
 
+function stripes(a, b, n = 8) {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+  const g = c.getContext('2d');
+  for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect(0, (i * 256) / n, 64, 256 / n + 1); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+
 export class Character {
   constructor(look = LOOKS.sam) {
     this.look = look;
     const L = look, isSanta = !!L.santa;
-    const body = felt(L.body), trim = felt(L.trim), skin = skinMat();
+    const body = felt(L.body), trim = felt(L.trim), skin = skinMat(), cream = felt(0xF5F2EB), hatF = felt(L.hat);
+    const brass = solid(0xd6b878, 0.3, 0.85);
     this.root = new THREE.Group();
     this.rig = new THREE.Group(); this.rig.scale.setScalar(L.scale); this.root.add(this.rig);
 
-    // legs + shoes
+    // ---- legs: striped stockings, curled shoes with a little bell
+    const stock = isSanta ? felt(0x3b302a) : new THREE.MeshPhysicalMaterial({ map: stripes('#F5F2EB', hex(L.hat), 10), roughness: 1, sheen: 1, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.5 });
     this.legs = [-1, 1].map((s) => {
       const p = new THREE.Group(); p.position.set(0.075 * s, 0.4, 0);
-      p.add(m(new THREE.CapsuleGeometry(0.065, 0.22, 6, 12), felt(isSanta ? 0x3b302a : 0x5f6b4f), 0, -0.17, 0));
-      const shoe = m(new THREE.SphereGeometry(1, 16, 12), felt(L.shoes), 0, -0.34, 0.05); shoe.scale.set(0.08, 0.055, 0.14); p.add(shoe);
-      if (!isSanta) { const tip = m(new THREE.ConeGeometry(0.03, 0.09, 10), felt(L.shoes), 0, -0.31, 0.2); tip.rotation.x = 1.0; p.add(tip); }
+      p.add(m(new THREE.CapsuleGeometry(0.06, 0.22, 8, 16), stock, 0, -0.17, 0));
+      const shoe = m(new THREE.SphereGeometry(1, 24, 16), felt(L.shoes), 0, -0.335, 0.045); shoe.scale.set(0.08, 0.058, 0.14); p.add(shoe);
+      if (isSanta) {
+        const cuff = m(new THREE.TorusGeometry(0.07, 0.025, 10, 24), felt(0xFBF8F2), 0, -0.24, 0); cuff.rotation.x = Math.PI / 2; p.add(cuff);
+      } else {
+        const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.34, 0.16), new THREE.Vector3(0, -0.32, 0.22), new THREE.Vector3(0, -0.27, 0.24), new THREE.Vector3(0, -0.245, 0.215)]);
+        p.add(m(new THREE.TubeGeometry(curve, 16, 0.022, 10, false), felt(L.shoes)));
+        p.add(m(new THREE.SphereGeometry(0.018, 12, 8), brass, 0, -0.245, 0.21));
+        const ank = m(new THREE.TorusGeometry(0.062, 0.016, 8, 20), cream, 0, -0.27, 0); ank.rotation.x = Math.PI / 2; p.add(ank);
+      }
       this.rig.add(p); return p;
     });
-    // torso
+
+    // ---- torso: tunic, zig-zag hem, belt with buckle and pouch, buttons
     this.torso = new THREE.Group(); this.torso.position.y = 0.42; this.rig.add(this.torso);
     const bodyR = isSanta ? 0.26 : 0.2;
-    this.torso.add(m(new THREE.CapsuleGeometry(bodyR, 0.24, 8, 20), body, 0, 0.22, 0));
-    this.torso.add(m(new THREE.CylinderGeometry(bodyR, bodyR + 0.07, 0.16, 24), isSanta ? body : trim, 0, 0.06, 0));
-    if (isSanta) this.torso.add(m(new THREE.TorusGeometry(bodyR + 0.07, 0.035, 10, 32), trim, 0, -0.01, 0)).rotation.x = Math.PI / 2;
-    const belt = m(new THREE.TorusGeometry(bodyR + 0.005, 0.028, 8, 32), solid(0x5b4636, 0.6), 0, 0.2, 0); belt.rotation.x = Math.PI / 2; this.torso.add(belt);
-    this.torso.add(m(new THREE.BoxGeometry(0.08, 0.07, 0.03), solid(0xd6b878, 0.3, 0.8), 0, 0.2, bodyR + 0.02));
-    const collar = m(new THREE.TorusGeometry(0.12, 0.045, 10, 24), felt(isSanta ? 0xFBF8F2 : 0xF5F2EB), 0, 0.42, 0); collar.rotation.x = Math.PI / 2; this.torso.add(collar);
-    if (!isSanta) [-1, 0, 1].forEach((k) => this.torso.add(m(new THREE.SphereGeometry(0.018, 8, 6), felt(L.hat), 0, 0.32 - (k + 1) * 0.07, bodyR + 0.005)));
+    this.torso.add(m(new THREE.CapsuleGeometry(bodyR, 0.24, 10, 28), body, 0, 0.22, 0));
+    this.torso.add(m(new THREE.CylinderGeometry(bodyR, bodyR + 0.07, 0.16, 32), isSanta ? body : trim, 0, 0.06, 0));
+    if (isSanta) { const fur = m(new THREE.TorusGeometry(bodyR + 0.07, 0.035, 10, 36), felt(0xFBF8F2), 0, -0.01, 0); fur.rotation.x = Math.PI / 2; this.torso.add(fur); }
+    else {
+      for (let k = 0; k < 14; k++) { // felt points around the hem
+        const a = (k / 14) * Math.PI * 2;
+        const pt = m(new THREE.ConeGeometry(0.045, 0.09, 4), k % 2 ? trim : hatF, Math.sin(a) * (bodyR + 0.06), -0.045, Math.cos(a) * (bodyR + 0.06));
+        pt.rotation.set(Math.PI, a, 0); pt.scale.z = 0.35; this.torso.add(pt);
+      }
+    }
+    const belt = m(new THREE.TorusGeometry(bodyR + 0.006, 0.026, 10, 36), solid(0x5b4636, 0.6), 0, 0.2, 0); belt.rotation.x = Math.PI / 2; this.torso.add(belt);
+    const buckle = new THREE.Group(); buckle.position.set(0, 0.2, bodyR + 0.025); this.torso.add(buckle);
+    [[0, 0.03, 0.09, 0.012], [0, -0.03, 0.09, 0.012], [-0.04, 0, 0.012, 0.072], [0.04, 0, 0.012, 0.072]].forEach(([x, y, w, h]) => buckle.add(m(new THREE.BoxGeometry(w, h, 0.012), brass, x, y, 0)));
+    if (!isSanta) {
+      const pouch = m(new THREE.SphereGeometry(1, 16, 12), felt(0x7a5a40), (bodyR - 0.02) * 0.8, 0.14, (bodyR - 0.02) * 0.6); pouch.scale.set(0.05, 0.06, 0.03); pouch.rotation.y = 0.8; this.torso.add(pouch);
+      [0, 1, 2].forEach((k) => this.torso.add(m(new THREE.SphereGeometry(0.019, 12, 8), hatF, 0, 0.33 - k * 0.055, bodyR + 0.004)));
+    }
+    // collar
+    if (isSanta) { const c = m(new THREE.TorusGeometry(0.13, 0.05, 12, 28), felt(0xFBF8F2), 0, 0.42, 0); c.rotation.x = Math.PI / 2; this.torso.add(c); }
+    else for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
+      const petal = m(new THREE.ConeGeometry(0.05, 0.11, 4), k % 2 ? cream : hatF, Math.sin(a) * 0.15, 0.4, Math.cos(a) * 0.15);
+      petal.rotation.set(Math.PI - 0.5, a, 0); petal.scale.z = 0.35; this.torso.add(petal);
+    }
 
-    // arms (pivot at shoulder, hang down)
+    // ---- arms: sleeve, cream cuff, mitten with thumb
     this.arms = [-1, 1].map((s) => {
       const p = new THREE.Group(); p.position.set((bodyR + 0.02) * s, 0.36, 0);
-      p.add(m(new THREE.CapsuleGeometry(0.05, 0.2, 6, 12), body, 0, -0.13, 0));
-      p.add(m(new THREE.SphereGeometry(0.062, 14, 10), isSanta ? felt(0x3b302a) : felt(L.hat), 0, -0.29, 0));
+      p.add(m(new THREE.CapsuleGeometry(0.05, 0.19, 8, 16), body, 0, -0.12, 0));
+      const cuff = m(new THREE.TorusGeometry(0.05, 0.018, 8, 20), isSanta ? felt(0xFBF8F2) : cream, 0, -0.235, 0); cuff.rotation.x = Math.PI / 2; p.add(cuff);
+      const mit = isSanta ? felt(0x3b302a) : hatF;
+      const hand = m(new THREE.SphereGeometry(1, 16, 12), mit, 0, -0.29, 0); hand.scale.set(0.055, 0.065, 0.045); p.add(hand);
+      p.add(m(new THREE.SphereGeometry(0.022, 10, 8), mit, -0.03 * s * -1, -0.27, 0.035));
       this.torso.add(p); return p;
     });
-    // head (pivot at neck)
+
+    // ---- head
     this.head = new THREE.Group(); this.head.position.y = 0.46; this.torso.add(this.head);
     const hr = isSanta ? 0.18 : 0.17;
-    this.head.add(m(new THREE.SphereGeometry(hr, 28, 20), skin, 0, hr, 0));
-    if (!isSanta) [-1, 1].forEach((s) => { const e = m(new THREE.ConeGeometry(0.05, 0.17, 12), skin, s * (hr + 0.02), hr + 0.03, -0.01); e.scale.z = 0.45; e.rotation.z = -s * 1.15; this.head.add(e); });
+    this.head.add(m(new THREE.SphereGeometry(hr, 40, 28), skin, 0, hr, 0));
+    if (!isSanta) [-1, 1].forEach((s) => {
+      const ear = new THREE.Group(); ear.position.set(s * (hr + 0.015), hr + 0.03, -0.01); ear.rotation.z = -s * 1.15; this.head.add(ear);
+      const outer = m(new THREE.ConeGeometry(0.052, 0.18, 16), skin); outer.scale.z = 0.42; ear.add(outer);
+      const inner = m(new THREE.ConeGeometry(0.03, 0.12, 12), solid(0xE9A08C, 0.7), 0, -0.01, 0.012); inner.scale.z = 0.3; ear.add(inner);
+    });
+    // eyes: white, iris, highlight; eyelids are the blink
     this.eyes = [-1, 1].map((s) => {
-      const e = m(new THREE.SphereGeometry(0.022, 12, 8), solid(0x2b2b2b, 0.3), s * 0.06, hr + 0.025, hr * 0.9); this.head.add(e);
-      e.add(m(new THREE.SphereGeometry(0.007, 6, 4), solid(0xffffff, 0.2), 0.007, 0.008, 0.018));
+      const e = new THREE.Group(); e.position.set(s * 0.062, hr + 0.03, hr * 0.88); this.head.add(e);
+      const white = m(new THREE.SphereGeometry(0.032, 20, 14), solid(0xfffdf8, 0.3)); white.scale.z = 0.55; e.add(white);
+      e.add(m(new THREE.SphereGeometry(0.021, 16, 12), solid(0x3b2a20, 0.25), 0, -0.002, 0.012));
+      e.add(m(new THREE.SphereGeometry(0.012, 12, 8), solid(0x111111, 0.2), 0, -0.002, 0.024));
+      e.add(m(new THREE.SphereGeometry(0.006, 8, 6), solid(0xffffff, 0.1), 0.008, 0.01, 0.031));
       return e;
     });
-    [-1, 1].forEach((s) => { const b = m(new THREE.CapsuleGeometry(0.008, 0.04, 4, 6), solid(isSanta ? 0xf2f2f2 : 0x6b4a33, 0.8), s * 0.06, hr + 0.07, hr * 0.85); b.rotation.z = Math.PI / 2 + s * 0.15; this.head.add(b); });
-    this.head.add(m(new THREE.SphereGeometry(0.032, 12, 10), solid(0xE9A08C, 0.6), 0, hr - 0.01, hr * 0.98));
-    [-1, 1].forEach((s) => { const c = m(new THREE.SphereGeometry(0.035, 12, 8), solid(0xF4AE9A, 0.8), s * 0.105, hr - 0.04, hr * 0.78); c.scale.z = 0.35; this.head.add(c); });
-    this.mouth = m(new THREE.TorusGeometry(0.04, 0.008, 6, 16, Math.PI), solid(0x7a3b2e, 0.6), 0, hr - 0.06, hr * 0.9); this.mouth.rotation.z = Math.PI; this.head.add(this.mouth);
-    // hair tufts
-    for (let k = 0; k < 7; k++) { const a = -1.2 + (k / 6) * 2.4; this.head.add(m(new THREE.SphereGeometry(0.04, 10, 8), felt(L.hair), Math.sin(a) * hr * 0.95, hr + 0.1, -Math.cos(a) * hr * 0.6)); }
-    if (isSanta) { // beard + moustache
+    this.lids = [-1, 1].map((s) => { const lid = m(new THREE.SphereGeometry(0.035, 20, 14), skin, s * 0.062, hr + 0.03, hr * 0.885); lid.scale.set(1, 1, 1.05); lid.visible = false; this.head.add(lid); return lid; });
+    [-1, 1].forEach((s) => { const b = m(new THREE.CapsuleGeometry(0.009, 0.045, 4, 8), solid(isSanta ? 0xf2f2f2 : L.hair, 0.8), s * 0.064, hr + 0.082, hr * 0.84); b.rotation.z = Math.PI / 2 + s * 0.22; this.head.add(b); });
+    const nose = m(new THREE.SphereGeometry(0.034, 16, 12), solid(0xE9A08C, 0.55), 0, hr - 0.012, hr * 0.98); nose.scale.set(1, 0.9, 0.9); this.head.add(nose);
+    [-1, 1].forEach((s) => {
+      const c = m(new THREE.SphereGeometry(0.036, 14, 10), solid(0xF4AE9A, 0.8), s * 0.108, hr - 0.04, hr * 0.76); c.scale.z = 0.3; this.head.add(c);
+      if (!isSanta) for (let k = 0; k < 3; k++) this.head.add(m(new THREE.SphereGeometry(0.004, 6, 4), solid(0xb07a5a, 0.8), s * (0.09 + k * 0.014), hr - 0.025 - (k % 2) * 0.01, hr * 0.82));
+    });
+    // a calm, fixed smile
+    const smile = m(new THREE.TorusGeometry(0.036, 0.0075, 8, 20, Math.PI * 0.8), solid(0x7a3b2e, 0.6), 0, hr - 0.055, hr * 0.92); smile.rotation.z = Math.PI + Math.PI * 0.1; this.head.add(smile);
+    this.mouth = smile;
+    // hair: fringe + side tufts
+    for (let k = 0; k < 9; k++) { const a = -1.3 + (k / 8) * 2.6; this.head.add(m(new THREE.SphereGeometry(0.038, 12, 8), felt(L.hair), Math.sin(a) * hr * 0.96, hr + 0.1 + Math.cos(a * 2) * 0.01, Math.cos(a) * hr * (isSanta ? 0.4 : 0.62))); }
+    [-1, 1].forEach((s) => { for (let k = 0; k < 3; k++) this.head.add(m(new THREE.SphereGeometry(0.035, 10, 8), felt(L.hair), s * (hr * 0.9), hr - 0.01 + k * 0.045, -0.06 - k * 0.02)); });
+    if (isSanta) {
       const beard = felt(0xFBF8F2);
-      for (let k = 0; k < 14; k++) { const a = -1.4 + (k / 13) * 2.8; this.head.add(m(new THREE.SphereGeometry(0.06, 12, 8), beard, Math.sin(a) * hr * 0.85, hr - 0.11 - Math.cos(a) * 0.05, Math.cos(a) * hr * 0.75)); }
-      [-1, 1].forEach((s) => { const mo = m(new THREE.SphereGeometry(0.04, 10, 8), beard, s * 0.045, hr - 0.045, hr * 0.92); mo.scale.set(1.3, 0.6, 0.7); this.head.add(mo); });
-      this.mouth.visible = false;
+      for (let k = 0; k < 18; k++) { const a = -1.5 + (k / 17) * 3.0; this.head.add(m(new THREE.SphereGeometry(0.06, 14, 10), beard, Math.sin(a) * hr * 0.85, hr - 0.11 - Math.cos(a) * 0.05 - (k % 2) * 0.03, Math.cos(a) * hr * 0.75)); }
+      [-1, 1].forEach((s) => { const mo = m(new THREE.SphereGeometry(0.042, 12, 8), beard, s * 0.045, hr - 0.045, hr * 0.93); mo.scale.set(1.3, 0.6, 0.7); mo.rotation.z = s * 0.3; this.head.add(mo); });
+      smile.visible = false;
+      // little round glasses
+      [-1, 1].forEach((s) => this.head.add(m(new THREE.TorusGeometry(0.03, 0.004, 6, 20), brass, s * 0.062, hr + 0.03, hr * 0.98)));
     }
-    // floppy hat
+    // ---- floppy hat with a fold, stitched brim, pom-pom
     const hat = new THREE.Group(); hat.position.y = hr * 1.55; this.head.add(hat);
-    const brim = m(new THREE.TorusGeometry(hr * 0.95, 0.04, 10, 28), felt(L.pom), 0, 0, 0); brim.rotation.x = Math.PI / 2; hat.add(brim);
-    const cone = new THREE.ConeGeometry(hr * 0.95, 0.44, 24, 10);
+    const brim = m(new THREE.TorusGeometry(hr * 0.96, 0.045, 12, 36), felt(L.pom), 0, 0, 0); brim.rotation.x = Math.PI / 2; hat.add(brim);
+    for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; const st = m(new THREE.CapsuleGeometry(0.003, 0.012, 2, 4), solid(0xd8cfc0, 0.9), Math.cos(a) * (hr * 0.96 + 0.044), 0, Math.sin(a) * (hr * 0.96 + 0.044)); st.rotation.set(0, -a, 0); hat.add(st); }
+    const cone = new THREE.ConeGeometry(hr * 0.95, 0.46, 32, 16);
     const pos = cone.attributes.position;
-    for (let i = 0; i < pos.count; i++) { const y = pos.getY(i), t = (y + 0.22) / 0.44; pos.setX(i, pos.getX(i) - t * t * 0.2); pos.setY(i, y - t * t * 0.06); }
+    for (let i = 0; i < pos.count; i++) { const y = pos.getY(i), t = (y + 0.23) / 0.46; pos.setX(i, pos.getX(i) - t * t * 0.22); pos.setY(i, y - t * t * 0.07); }
     cone.computeVertexNormals();
-    hat.add(m(cone, felt(L.hat), 0, 0.22, 0));
-    hat.add(m(new THREE.SphereGeometry(0.055, 14, 10), felt(L.pom), -0.2, 0.39, 0));
+    hat.add(m(cone, hatF, 0, 0.23, 0));
+    const fold = m(new THREE.TorusGeometry(hr * 0.62, 0.012, 8, 28), felt(L.trim), -0.03, 0.2, 0); fold.rotation.x = Math.PI / 2; hat.add(fold);
+    hat.add(m(new THREE.SphereGeometry(0.06, 18, 14), felt(L.pom), -0.22, 0.4, 0));
 
     // carried present (Sam only)
     this.present = new THREE.Group();
     this.present.add(m(new THREE.BoxGeometry(0.2, 0.18, 0.2), solid(0xff7a00, 0.4)));
     this.present.add(m(new THREE.BoxGeometry(0.21, 0.19, 0.04), solid(0xE7C77A, 0.3, 0.5)));
     this.present.add(m(new THREE.BoxGeometry(0.04, 0.19, 0.21), solid(0xE7C77A, 0.3, 0.5)));
+    [-1, 1].forEach((s) => { const bow = m(new THREE.TorusGeometry(0.03, 0.01, 6, 14), solid(0xE7C77A, 0.3, 0.5), s * 0.025, 0.11, 0); bow.rotation.set(0, Math.PI / 2, s * 0.6); this.present.add(bow); });
     this.present.position.set(0.0, 0.62, 0.26); this.present.visible = false;
     this.rig.add(this.present);
 
@@ -140,10 +199,9 @@ export class Character {
     if (this.present.visible) { armL = -1.25; armR = -1.25; armLz = 0.25; armRz = -0.25; }
     if (this.talkLeft > 0) {
       this.talkLeft -= dt;
-      if (!this.present.visible && this.mode !== 'cheer' && this.mode !== 'walk') { armRz = -2.3 + Math.sin(t * 9) * 0.35; armR = 0; }
-      this.mouth.scale.y = 1 + Math.abs(Math.sin(t * 14)) * 1.2;
-      headYaw = Math.sin(t * 2.3) * 0.12;
-    } else this.mouth.scale.y = 1;
+      if (!this.present.visible && this.mode !== 'cheer' && this.mode !== 'walk') { armR = -0.7 + Math.sin(t * 3.2) * 0.25; armRz = -0.35 + Math.sin(t * 2.1) * 0.15; }
+      headYaw = Math.sin(t * 1.7) * 0.1; headPitch += Math.sin(t * 3.4) * 0.05;
+    }
     this.legs[0].rotation.x = legSwing; this.legs[1].rotation.x = -legSwing;
     this.arms[0].rotation.set(armR, 0, armRz); this.arms[1].rotation.set(armL, 0, armLz);
     this.rig.position.y = bob;
@@ -152,7 +210,7 @@ export class Character {
     // blink
     this.blink -= dt;
     const closed = this.blink < 0.12 && this.blink > 0;
-    this.eyes.forEach((e) => { e.scale.y = closed ? 0.15 : 1; });
+    this.lids.forEach((l) => { l.visible = closed; });
     if (this.blink <= 0) this.blink = 2 + Math.random() * 3.5;
   }
 }
