@@ -12,6 +12,7 @@ export const LOOKS = {
   elfB: { body: 0xA9B79A, trim: 0x8C9178, hat: 0xF6A593, pom: 0xF5F2EB, shoes: 0xF6A593, hair: 0x2f2a26, scale: 0.95 },
   elfC: { body: 0xF6A593, trim: 0xE8826E, hat: 0x8C9178, pom: 0xF5F2EB, shoes: 0x8C9178, hair: 0xC98A4B, scale: 0.9 },
   elfD: { body: 0xE7C77A, trim: 0xC9A65A, hat: 0xE8826E, pom: 0xF5F2EB, shoes: 0xE8826E, hair: 0x7a4b2f, scale: 0.93 },
+  visitor: { body: 0xF6A593, trim: 0xE8826E, hat: 0x8C9178, pom: 0xF5F2EB, shoes: 0x6b6a64, hair: 0x2f2a26, scale: 1.42, human: true },
   santa: { body: 0xE07A63, trim: 0xFBF8F2, hat: 0xE07A63, pom: 0xFBF8F2, shoes: 0x3b302a, hair: 0xFBF8F2, scale: 1.45, santa: true },
 };
 
@@ -94,7 +95,7 @@ export class Character {
     this.head = new THREE.Group(); this.head.position.y = 0.46; this.torso.add(this.head);
     const hr = isSanta ? 0.18 : 0.17;
     this.head.add(m(new THREE.SphereGeometry(hr, 40, 28), skin, 0, hr, 0));
-    if (!isSanta) [-1, 1].forEach((s) => {
+    if (!isSanta && !L.human) [-1, 1].forEach((s) => {
       const ear = new THREE.Group(); ear.position.set(s * (hr + 0.015), hr + 0.03, -0.01); ear.rotation.z = -s * 1.15; this.head.add(ear);
       const outer = m(new THREE.ConeGeometry(0.052, 0.18, 16), skin); outer.scale.z = 0.42; ear.add(outer);
       const inner = m(new THREE.ConeGeometry(0.03, 0.12, 12), solid(0xE9A08C, 0.7), 0, -0.01, 0.012); inner.scale.z = 0.3; ear.add(inner);

@@ -33,7 +33,11 @@ scene.add(camera);
 
 // post: bloom makes the fairy lights, fire and lamps glow
 const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+// front camera for selfies (the game positions it in front of the player)
+const selfieCam = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 200);
+scene.add(selfieCam);
 const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.25, 0.6, 1.0);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -45,7 +49,7 @@ const ui = new UI();
 const E = {
   THREE, scene, camera, renderer, controls, ui,
   named: {}, colliders: [], occluders: [], clickables: new Set(),
-  night: false, game: null, look: null, bloom,
+  night: false, game: null, look: null, bloom, selfie: false, selfieCam,
 };
 
 E.get = (n) => { const o = E.named[n]; if (!o) console.warn('[missing object]', n); return o; };
@@ -80,7 +84,7 @@ const setGlow = (obj, on) => obj?.traverse((m) => {
   m.material.emissive.copy(m.userData.baseEm);
   if (on) m.material.emissive.addScalar(0.18);
 });
-E.render = () => composer.render();
+E.render = () => { renderPass.camera = E.selfie ? selfieCam : camera; composer.render(); };
 E.removeClickable = (obj) => { E.clickables.delete(obj); E.partsOf(obj).forEach((p) => E.clickables.delete(p)); };
 E.setCollider = (name, on) => { const c = E.colliders.find((c) => c.name === name); if (c) c.enabled = on; };
 E.zone = () => {
@@ -115,12 +119,7 @@ E.inShot = (obj, { maxDist = 6, margin = 0.7, los = true, force = false, cam = c
 
 // Render the current view into a JPEG (optionally blurred, optionally from the "front camera").
 const snapCanvas = document.createElement('canvas');
-E.withSelfie = (fn) => {
-  const q = camera.quaternion.clone();
-  camera.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), Math.PI);
-  camera.updateMatrixWorld();
-  try { return fn(); } finally { camera.quaternion.copy(q); camera.updateMatrixWorld(); }
-};
+E.withSelfie = (fn) => { const prev = E.selfie; E.selfie = true; try { return fn(selfieCam); } finally { E.selfie = prev; } };
 E.snapshot = ({ w = 960, filter = '' } = {}) => {
   E.render();
   const src = renderer.domElement;
@@ -273,6 +272,7 @@ renderer.setAnimationLoop(() => {
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  selfieCam.aspect = camera.aspect; selfieCam.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
 });

@@ -73,7 +73,40 @@ export class UI {
     $('vfRec').classList.toggle('hidden', !on);
     $('vfRecT').textContent = t.toFixed(1);
   }
-  flash() { const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 0.9; requestAnimationFrame(() => { f.style.transition = 'opacity .35s'; f.style.opacity = 0; }); }
+  flash() {
+    const f = $('flash');
+    f.style.transition = 'none'; f.style.opacity = '0.95';
+    void f.offsetWidth; // force a paint at full white before fading
+    f.style.transition = 'opacity .45s ease-out'; f.style.opacity = '0';
+    this.sound('shutter');
+  }
+  sound(kind) {
+    try {
+      this.ac ??= new (window.AudioContext || window.webkitAudioContext)();
+      const ac = this.ac, t = ac.currentTime;
+      if (kind === 'shutter') { // two short clicks of filtered noise
+        [0, 0.07].forEach((dt) => {
+          const len = 0.05, buf = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), d = buf.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+          const src = ac.createBufferSource(); src.buffer = buf;
+          const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = dt ? 2400 : 1600;
+          const g = ac.createGain(); g.gain.value = 0.6;
+          src.connect(bp).connect(g).connect(ac.destination); src.start(t + dt);
+        });
+      } else { // soft beep: 'start' / 'stop'
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.value = kind === 'start' ? 880 : 660; g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.2);
+      }
+    } catch (e) { /* audio not available */ }
+  }
+  thumb(url) {
+    const b = $('photosBadge');
+    let img = b.querySelector('img');
+    if (!img) { img = document.createElement('img'); b.prepend(img); }
+    img.src = url;
+    b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  }
 
   // ---- modal ----
   openModal(html, { wide = false } = {}) {

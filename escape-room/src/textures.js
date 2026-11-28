@@ -104,10 +104,10 @@ export const tag = (code) => canvasTex(512, 300, (g, w, h) => {
 
 export function letter(text, uvText = null) {
   const draw = (g, w, h, uv) => {
-    g.fillStyle = uv ? '#1d1240' : '#fffdf5'; g.fillRect(0, 0, w, h);
-    g.fillStyle = uv ? 'rgba(255,255,255,.18)' : '#2b2b2b';
-    g.font = `40px "Comic Sans MS", ${FONT}`; g.textAlign = 'left';
-    wrap(g, text, 40, 80, w - 80, 54);
+    g.fillStyle = uv ? '#1d1240' : '#EFE5D3'; g.fillRect(0, 0, w, h);
+    g.fillStyle = uv ? 'rgba(255,255,255,.18)' : '#1a140f';
+    g.font = `bold 50px "Comic Sans MS", ${FONT}`; g.textAlign = 'left';
+    wrap(g, text, 36, 84, w - 72, 62);
     if (uv && uvText) {
       g.fillStyle = '#c6ff6b'; g.shadowColor = '#b388ff'; g.shadowBlur = 24;
       g.font = `bold 52px "Segoe Script", cursive, ${FONT}`;

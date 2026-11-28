@@ -73,6 +73,51 @@ function grain(g, w, h, { base, dark = 0.22, lines = 90 }) {
     g.stroke();
   }
 }
+// pastel Times Square: tall towers covered in soft glowing screens, snow, taxis
+function timesSquare(g, w, h, { street = true, tower = true, seed = 1 } = {}) {
+  const r = mulberry32(seed); const RR = (a, b) => a + (b - a) * r(); const pk = (arr) => arr[Math.floor(r() * arr.length)];
+  const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#C9D7E8'); sky.addColorStop(0.7, '#F3E3D6'); sky.addColorStop(1, '#F7EFE6');
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  const ground = street ? h * 0.82 : h;
+  const facade = ['#EFE6D8', '#E8D9CC', '#DCE4DA', '#E9D3C7', '#D7DEE6', '#F1E9DC'];
+  const screen = [['#F6A593', '#F8D8CC'], ['#8C9178', '#DCE4DA'], ['#E7C77A', '#FFF1D0'], ['#9FB4D9', '#E6EEF8'], ['#E8826E', '#F6A593'], ['#B9A3D6', '#EDE6F6']];
+  const drawScreen = (x, y, sw, sh) => {
+    const [a, b] = pk(screen); const gr = g.createLinearGradient(x, y, x + sw, y + sh); gr.addColorStop(0, a); gr.addColorStop(1, b);
+    g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, sw, sh, Math.min(sw, sh) * 0.08); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.75)';
+    const kind = Math.floor(r() * 4);
+    if (kind === 0) { for (let k = 0; k < 5; k++) { const cx = x + sw * (0.15 + k * 0.17), cy = y + sh * 0.5; g.beginPath(); for (let q = 0; q < 10; q++) { const an = (q / 10) * Math.PI * 2 - Math.PI / 2, rr = q % 2 ? sh * 0.08 : sh * 0.2; g.lineTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr); } g.fill(); } }
+    else if (kind === 1) { g.font = `bold ${Math.floor(sh * 0.32)}px "Google Sans", Roboto, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(pk(['HAPPY HOLIDAYS', 'LET IT SNOW', 'JOY', 'MAKE A WISH', 'SEASON\'S GREETINGS']), x + sw / 2, y + sh / 2, sw * 0.9); }
+    else if (kind === 2) { g.beginPath(); g.arc(x + sw * 0.5, y + sh * 0.55, Math.min(sw, sh) * 0.3, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(x + sw * 0.1, y + sh * 0.15, sw * 0.8, sh * 0.08); }
+    else { for (let k = 0; k < 4; k++) { g.fillStyle = `rgba(255,255,255,${0.25 + k * 0.15})`; g.beginPath(); g.roundRect(x + sw * 0.08 + k * sw * 0.22, y + sh * 0.25, sw * 0.18, sh * 0.5, 6); g.fill(); } }
+  };
+  // background towers
+  let x = -RR(0, w * 0.05);
+  while (x < w) {
+    const bw = RR(w * 0.08, w * 0.16), bh = RR(h * 0.45, h * 0.85);
+    g.fillStyle = pk(facade); g.fillRect(x, ground - bh, bw, bh);
+    g.fillStyle = 'rgba(120,130,150,.18)';
+    for (let yy = ground - bh + 10; yy < ground - 10; yy += 14) for (let xx = x + 6; xx < x + bw - 6; xx += 12) g.fillRect(xx, yy, 6, 8);
+    if (r() < 0.8) drawScreen(x + bw * 0.08, ground - bh * RR(0.45, 0.85), bw * 0.84, bh * RR(0.15, 0.28));
+    if (r() < 0.5) drawScreen(x + bw * 0.12, ground - bh * RR(0.2, 0.35), bw * 0.76, bh * 0.12);
+    x += bw + RR(2, 10);
+  }
+  if (tower) { // the slim tower at the head of the square, stacked with screens, crystal ball on top
+    const tw = w * 0.12, tx = w * 0.5 - tw / 2, top = h * 0.12;
+    g.fillStyle = '#E7E9EE'; g.fillRect(tx, top, tw, ground - top);
+    let yy = top + h * 0.06;
+    while (yy < ground - h * 0.08) { const sh = RR(h * 0.06, h * 0.1); drawScreen(tx + 4, yy, tw - 8, sh); yy += sh + 6; }
+    g.fillStyle = '#9aa3b4'; g.fillRect(w * 0.5 - 2, top - h * 0.06, 4, h * 0.06);
+    const ball = g.createRadialGradient(w * 0.5 - 6, top - h * 0.08, 2, w * 0.5, top - h * 0.07, h * 0.035);
+    ball.addColorStop(0, '#ffffff'); ball.addColorStop(1, '#BFD3E6'); g.fillStyle = ball; g.beginPath(); g.arc(w * 0.5, top - h * 0.07, h * 0.03, 0, 7); g.fill();
+  }
+  if (street) {
+    g.fillStyle = '#D9DCE2'; g.fillRect(0, ground, w, h - ground);
+    g.fillStyle = '#FBF8F3'; g.fillRect(0, ground, w, (h - ground) * 0.25);
+    for (let k = 0; k < 7; k++) { const cx = RR(0, w), cy = ground + (h - ground) * RR(0.4, 0.75), tw2 = w * 0.06; g.fillStyle = '#F2C94C'; g.beginPath(); g.roundRect(cx, cy, tw2, tw2 * 0.38, 6); g.fill(); g.fillStyle = '#3c3c3c'; g.beginPath(); g.arc(cx + tw2 * 0.22, cy + tw2 * 0.38, tw2 * 0.08, 0, 7); g.arc(cx + tw2 * 0.78, cy + tw2 * 0.38, tw2 * 0.08, 0, 7); g.fill(); }
+  }
+  for (let i = 0; i < (w * h) / 2500; i++) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(RR(0, w), RR(0, h), RR(1, 3), 0, 7); g.fill(); }
+}
 const T = {};
 function buildTextures() {
   T.floor = rep(canvasTex(1024, 1024, (g, w, h) => { // pale terrazzo, 2 m tile repeat with 0.5 m joints
@@ -140,15 +185,13 @@ function buildTextures() {
     g.moveTo(8, 8); g.lineTo(w - 8, h * 0.5); g.moveTo(w - 8, 8); g.lineTo(8, h * 0.5);
     g.moveTo(8, h * 0.5); g.lineTo(w - 8, h - 8); g.moveTo(w - 8, h * 0.5); g.lineTo(8, h - 8); g.stroke();
   }).tex;
-  T.nightWindow = canvasTex(512, 512, (g, w, h) => { // soft painted snowy landscape
-    const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, '#BFD3E6'); grd.addColorStop(0.55, '#F3E3D6'); grd.addColorStop(1, '#F7EFE6');
-    g.fillStyle = grd; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(246,165,147,.85)'; g.beginPath(); g.arc(w * 0.7, h * 0.33, 40, 0, 7); g.fill();
-    g.fillStyle = '#C9D6CE'; g.beginPath(); g.moveTo(0, h * 0.62); g.quadraticCurveTo(w * 0.35, h * 0.45, w * 0.7, h * 0.6); g.quadraticCurveTo(w * 0.9, h * 0.66, w, h * 0.58); g.lineTo(w, h); g.lineTo(0, h); g.fill();
-    g.fillStyle = '#FBF8F3'; g.beginPath(); g.moveTo(0, h * 0.78); g.quadraticCurveTo(w * 0.3, h * 0.66, w * 0.6, h * 0.76); g.quadraticCurveTo(w * 0.85, h * 0.84, w, h * 0.74); g.lineTo(w, h); g.lineTo(0, h); g.fill();
-    for (let i = 0; i < 10; i++) { const x = R(0, w), s = R(26, 60), b = h * R(0.74, 0.86); g.fillStyle = pick([PAL.sage, PAL.sageDeep, '#9BA588']); g.beginPath(); g.moveTo(x, b - s * 1.7); g.lineTo(x - s * 0.45, b); g.lineTo(x + s * 0.45, b); g.fill(); }
-    for (let i = 0; i < 120; i++) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(R(0, w), R(0, h), R(1, 3), 0, 7); g.fill(); }
-  }).tex;
+  T.nightWindow = canvasTex(512, 512, (g, w, h) => timesSquare(g, w, h, { seed: 3 })).tex;
+  T.skyline = [11, 23, 37, 41].map((sd, i) => canvasTex(2048, 1024, (g, w, h) => timesSquare(g, w, h, { street: false, tower: i === 0, seed: sd })).tex);
+  T.street = rep(canvasTex(1024, 1024, (g, w, h) => { // snowy street with a crosswalk
+    g.fillStyle = '#CDD2DA'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(255,255,255,${R(0.25, 0.7)})`; g.beginPath(); g.ellipse(R(0, w), R(0, h), R(10, 60), R(6, 30), R(0, 3), 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,.92)'; for (let k = 0; k < 8; k++) g.fillRect(k * w / 8 + 14, h * 0.38, w / 16, h * 0.24);
+  }).tex);
   T.flame = canvasTex(128, 256, (g, w, h) => {
     const grd = g.createRadialGradient(w / 2, h * 0.75, 4, w / 2, h * 0.6, h * 0.55);
     grd.addColorStop(0, 'rgba(255,250,210,1)'); grd.addColorStop(0.25, 'rgba(255,190,60,.95)'); grd.addColorStop(0.6, 'rgba(255,90,20,.55)'); grd.addColorStop(1, 'rgba(255,40,0,0)');
@@ -203,6 +246,7 @@ function buildMaterials() {
   M.r2floor = std({ map: T.slate, roughness: 0.6 });
   M.plaster = std({ map: T.brick, roughness: 0.95 });
   M.snow = std({ map: T.snow, roughness: 0.95 });
+  M.street = std({ map: T.street, roughness: 0.85 });
   M.siding = std({ map: T.siding, roughness: 0.8 });
   M.metal = std({ color: 0xc9c5bc, metalness: 0.6, roughness: 0.35 });
   M.darkMetal = std({ color: 0x8a867c, metalness: 0.4, roughness: 0.5 });
@@ -263,7 +307,7 @@ export function setupLook(E) {
   const rules = [
     [/^room1_floor$/, M.floor, [2]], [/^room1_wall_/, M.wall, [2, 4]], [/^room1_ceiling$/, M.ceil, [1.5]],
     [/^room2_floor$/, M.r2floor, [2]], [/^room2_wall_/, M.r2wall], [/^room2_ceiling$/, M.r2ceil],
-    [/^exit_floor$/, M.snow, [3]], [/^exit_wall_E$/, M.siding, [2]],
+    [/^exit_floor$/, M.street, [6]], [/^exit_wall_E$/, M.siding, [2]],
     [/^conveyor_track$/, M.metal], [/^conveyor_hanger_/, M.darkMetal],
     [/^int_present_orange$/, M.rare, [0.35]],
     [/^mailbox_\d+_body$/, M.enamelWhite], [/^int_mailbox_\d+_lid$/, M.enamelRed],
@@ -547,8 +591,36 @@ export function setupLook(E) {
     const o = E.named['int_btn_' + n]; if (!o) continue;
     const b = new THREE.Box3().setFromObject(o), c = b.getCenter(V());
     setMat(o, std({ color: col, emissive: col, emissiveIntensity: 0.6, roughness: 0.4 }));
-    const p = mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshBasicMaterial({ map: glyph(ch, col), toneMapped: false, transparent: true, color: new THREE.Color(1.6, 1.6, 1.6) }), c.x, b.max.y + 0.002, c.z);
-    p.rotation.x = -Math.PI / 2; scene.add(p); o.parent.attach(p);
+    // the lectern top slopes up toward the star map (west); glyphs lie on that slope
+    const cb = new THREE.Box3().setFromObject(E.get('console_base'));
+    const slope = Math.atan2(cb.max.y - 0.86, cb.max.x - cb.min.x) || 0.18;
+    const nrm = V(Math.sin(slope), Math.cos(slope), 0);
+    const top = c.clone().addScaledVector(nrm, 0.0185);
+    const p = mesh(new THREE.PlaneGeometry(0.092, 0.092), new THREE.MeshBasicMaterial({ map: glyph(ch, col), toneMapped: false, transparent: true, color: new THREE.Color(1.6, 1.6, 1.6) }), top.x, top.y, top.z);
+    p.rotation.x = -Math.PI / 2; p.rotateOnWorldAxis(V(0, 1, 0), Math.PI / 2); p.rotateOnWorldAxis(V(0, 0, 1), -slope); // ↑ points up the slope, at the star map
+    scene.add(p); o.parent.attach(p);
+  }
+  { const cb = new THREE.Box3().setFromObject(E.get('console_base'));
+    const lab = canvasTex(720, 420, (g, w, h) => {
+      g.fillStyle = '#0f1630'; g.beginPath(); g.roundRect(0, 0, w, h, 36); g.fill();
+      g.strokeStyle = '#d6b878'; g.lineWidth = 8; g.stroke();
+      g.fillStyle = '#E9F3F0'; g.textAlign = 'center';
+      g.font = 'bold 64px "Google Sans", Roboto, sans-serif'; g.fillText('SLEIGH CONTROL', w / 2, 100);
+      g.fillStyle = '#F6A593'; g.font = 'bold 40px "Google Sans", Roboto, sans-serif';
+      g.fillText('↑ points to the star map', w / 2, 190);
+      g.fillStyle = '#aab6d8'; g.font = '34px "Google Sans", Roboto, sans-serif';
+      g.fillText('Stand here, face the map,', w / 2, 280);
+      g.fillText('enter the four arrows in order', w / 2, 330);
+    }).tex;
+    const pl = mesh(new THREE.PlaneGeometry(0.5, 0.29), new THREE.MeshBasicMaterial({ map: lab, toneMapped: false, color: new THREE.Color(1.05, 1.05, 1.05), fog: false }), cb.max.x + 0.004, 0.56, (cb.min.z + cb.max.z) / 2);
+    pl.rotation.y = Math.PI / 2; scene.add(pl);
+    // a glowing arrow on the slope, between the buttons and the map
+    const arr = canvasTex(256, 256, (g, w, h) => { g.fillStyle = 'rgba(246,165,147,.9)'; g.beginPath(); g.moveTo(w / 2, 20); g.lineTo(w - 40, 130); g.lineTo(w / 2 + 34, 130); g.lineTo(w / 2 + 34, 236); g.lineTo(w / 2 - 34, 236); g.lineTo(w / 2 - 34, 130); g.lineTo(40, 130); g.fill(); }).tex;
+    const slope = Math.atan2(cb.max.y - 0.86, cb.max.x - cb.min.x) || 0.18;
+    const ax = cb.min.x + 0.09, ay = cb.max.y - 0.09 * Math.tan(slope) + 0.004;
+    const ap = mesh(new THREE.PlaneGeometry(0.12, 0.12), new THREE.MeshBasicMaterial({ map: arr, transparent: true, toneMapped: false, color: new THREE.Color(1.3, 1.3, 1.3), fog: false }), ax, ay, (cb.min.z + cb.max.z) / 2);
+    ap.rotation.x = -Math.PI / 2; ap.rotateOnWorldAxis(V(0, 1, 0), Math.PI / 2); ap.rotateOnWorldAxis(V(0, 0, 1), -slope);
+    scene.add(ap);
   }
   L(new THREE.PointLight(0x5b8cff, 0, 3.5, 1.5), 'room2', 1.4).position.set(-3, 1.3, -11);
   L(new THREE.PointLight(0x9fb4ff, 0, 4, 1.5), 'room2', 0.8).position.set(-5.3, 1.7, -11);
@@ -560,6 +632,16 @@ export function setupLook(E) {
   plane(2.4, 4, M.siding, 0.205, 2, -12.8, Math.PI / 2);
   plane(1.2, 1.6, M.siding, 0.205, 3.2, -11.0, Math.PI / 2);
   scene.children.filter((c) => c.isMesh && c.material === M.siding).forEach((p) => boxUV(p, 2));
+  { const sk = (i, w, x, z, ry) => { const p = mesh(new THREE.PlaneGeometry(w, w / 2), new THREE.MeshBasicMaterial({ map: T.skyline[i], fog: false, color: new THREE.Color(1.05, 1.05, 1.05) }), x, 4 + w / 4 - 0.6, z); p.rotation.y = ry; scene.add(p); };
+    sk(0, 16, 3.1, -16.5, 0);          // north: the tower and its screens
+    sk(1, 16, 8.5, -11.1, -Math.PI / 2); // east
+    sk(2, 16, 3.1, -6.0, Math.PI);      // south, above the workshop roof
+    sk(3, 16, -2.5, -11.1, Math.PI / 2); // west, above the sky room
+    // street signs on the corner lamp
+    const sgn = (txt) => canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#2f6b4f'; g.beginPath(); g.roundRect(0, 0, w, h, 14); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#fff'; g.font = 'bold 64px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 4); }).tex;
+    const s1 = mesh(new THREE.PlaneGeometry(0.8, 0.2), new THREE.MeshStandardMaterial({ map: sgn('Broadway'), side: THREE.DoubleSide }), 5.5, 2.1, -8.7); s1.rotation.y = Math.PI / 2; scene.add(s1);
+    const s2 = mesh(new THREE.PlaneGeometry(0.8, 0.2), new THREE.MeshStandardMaterial({ map: sgn('W 43 St'), side: THREE.DoubleSide }), 5.5, 1.85, -8.7); scene.add(s2);
+  }
   [[0.7, -13.5], [5.5, -13.5], [5.5, -8.7]].forEach(([x, z]) => {
     const lamp = new THREE.Group(); lamp.position.set(x, 0, z);
     lamp.add(mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.4, 16), M.feltSageDeep, 0, 1.2, 0));

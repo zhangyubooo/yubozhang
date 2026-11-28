@@ -29,7 +29,7 @@ const HINTS = {
 };
 const LETTERS = [
   { text: "Dear Santa, I've been really good this year (mostly). Could I please have a red bike? — Maya, 7" },
-  { text: 'Dear Santa, my little brother wants a puppy. I want a telescope! — Leo', uv: 'Dec 24 — last stop: Pittsburgh, 10:00 PM. — S.' },
+  { text: 'Dear Santa, my little brother wants a puppy. I want a telescope! — Leo', uv: 'Dec 24 — last stop: Times Square, NYC, 10:00 PM. — S.' },
   { text: 'Dear Santa, do reindeer like carrots or cookies more? — Priya' },
   { text: 'Dear Santa, please bring snow. Lots and lots of snow. — Ben' },
   { text: 'Dear Santa, how do you visit every house in one night?? — Ava', uv: 'Back at the workshop exactly 1 hour after my last stop. — S.' },
@@ -96,6 +96,9 @@ export class Game {
     E.addOccluder(this.sam);
     E.addClickable(this.sam, 'Talk to Sam', () => this.talkToSam());
     this.samLine = 0;
+    // you, as seen by the front camera (only shown in selfie mode)
+    this.avatar = new Character(LOOKS.visitor);
+    this.avatar.root.visible = false; E.scene.add(this.avatar.root);
   }
 
   buildPresents() {
@@ -136,7 +139,7 @@ export class Game {
     this.letterMeshes = LETTERS.map((L, j) => {
       const tx = TX.letter(L.text, L.uv);
       const p = E.markerPos(`marker_letter_0${j + 1}`);
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.53), new THREE.MeshStandardMaterial({ map: tx.normal, roughness: 0.9 }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.53), new THREE.MeshStandardMaterial({ map: tx.normal, roughness: 0.95, color: 0xbfb8ad }));
       m.rotation.x = -Math.PI / 2;
       m.userData = { ...m.userData, tx, home: new THREE.Vector3(p.x, p.y - 0.045, p.z), uv: !!L.uv, revealed: false, idx: j };
       m.visible = false;
@@ -365,7 +368,7 @@ export class Game {
   }
 
   // ================= camera =================
-  addPhoto(url, label) { this.photos.push({ url, label }); this.ui.photoCount(this.photos.length); }
+  addPhoto(url, label) { this.photos.push({ url, label }); this.ui.photoCount(this.photos.length); this.ui.thumb(url); }
 
   shutter() {
     if (this.recording) return;
@@ -411,6 +414,7 @@ export class Game {
   }
 
   startRecording() {
+    this.ui.sound('start');
     this.recording = { t: 0, next: 0, frames: [] };
     this.ui.recording(true, 0);
   }
@@ -432,6 +436,7 @@ export class Game {
   finishRecording() {
     const r = this.recording; this.recording = null;
     this.ui.recording(false);
+    this.ui.sound('stop'); this.ui.flash();
     // pick 5 best, at least 3 samples apart so they aren't near-duplicates
     const sorted = r.frames.map((f, i) => ({ ...f, i })).sort((a, b) => b.score - a.score);
     const picks = [];
@@ -455,15 +460,14 @@ export class Game {
 
   selfie() {
     const { E, ui } = this;
-    const count = E.withSelfie(() => this.crowd.filter((m) => m.visible && E.inShot(m, { maxDist: 10, margin: 1, los: false })).length);
-    const raw = E.withSelfie(() => E.snapshot({}));
+    this.updateSelfie(0);
+    const count = this.crowd.filter((m) => m.visible && E.inShot(m, { cam: E.selfieCam, maxDist: 10, margin: 1, los: false })).length;
+    const url = E.snapshot({});
     ui.flash();
-    TX.addSelfieFace(raw, (url) => {
-      this.addPhoto(url, 'Selfie');
-      if (this.step !== 7) return;
-      if (count >= 2) this.finish(url);
-      else ui.toast('Turn so Santa and the elves are behind you!');
-    });
+    this.addPhoto(url, 'Selfie');
+    if (this.step !== 7) return;
+    if (count >= 2) this.finish(url);
+    else ui.toast('Turn so Santa and the elves are behind you!');
   }
 
   // ================= steps =================
@@ -615,7 +619,7 @@ export class Game {
     const base = this.sleigh.position.y;
     this.sleigh.visible = true;
     this.anim(3, (t) => { this.sleigh.position.y = base + (1 - t) * (1 - t) * 8; }, () => {
-      this.anim(1.4, (t) => { this.exitL.rotation.y = -1.45 * t; this.exitR.rotation.y = 1.45 * t; });
+      this.anim(1.6, (t) => { this.exitL.rotation.y = -2.75 * t; this.exitR.rotation.y = 2.75 * t; }); // swing back against the wall
       E.setCollider('exit_doors', false);
       this.crowd.forEach((m) => { m.visible = true; });
       this.crowdChars.forEach((c) => c.cheer());
@@ -647,6 +651,29 @@ export class Game {
     });
   }
 
+  // selfie mode: render from a front camera held at arm's length, looking back at you
+  updateSelfie(dt) {
+    const cam = this.E.camera;
+    const selfie = this.phone.active && this.phone.mode === 'selfie';
+    this.E.selfie = selfie; this.avatar.root.visible = selfie;
+    if (!selfie) return;
+    const f = cam.getWorldDirection(new THREE.Vector3()); f.y = 0; f.normalize();
+    const rgt = new THREE.Vector3(-f.z, 0, f.x);
+    this.avatar.root.position.set(cam.position.x, 0, cam.position.z);
+    const sc = this.E.selfieCam;
+    // arm's length, but never through a wall or door: pull in if something is in the way
+    const head = new THREE.Vector3(cam.position.x, 1.6, cam.position.z);
+    const want = new THREE.Vector3(f.x * 1.25 + rgt.x * 0.18, 0.12, f.z * 1.25 + rgt.z * 0.18);
+    this._selfieRay ??= new THREE.Raycaster();
+    this._selfieRay.set(head, want.clone().normalize()); this._selfieRay.far = want.length();
+    const hit = this._selfieRay.intersectObjects(this.E.occluders, false).find((h) => { for (let o = h.object; o; o = o.parent) if (!o.visible || o === this.avatar.root) return false; return true; });
+    const k = hit ? Math.max(0.45, hit.distance - 0.15) / want.length() : 1;
+    sc.position.copy(head).addScaledVector(want, k);
+    sc.lookAt(cam.position.x - rgt.x * 0.1, 1.38, cam.position.z - rgt.z * 0.1);
+    sc.updateMatrixWorld();
+    this.avatar.update(dt, sc);
+  }
+
   // ================= per-frame =================
   anim(dur, fn, done) { this.anims.push({ t: 0, dur, fn, done }); }
 
@@ -662,6 +689,7 @@ export class Game {
     // cut-outs face the player
     for (const m of this.billboards) m.rotation.y = Math.atan2(cam.position.x - m.position.x, cam.position.z - m.position.z);
     for (const c of this.chars) c.update(dt, cam);
+    this.updateSelfie(dt);
     // tweens
     for (const a of this.anims) { a.t = Math.min(1, a.t + dt / a.dur); a.fn(a.t); if (a.t >= 1) a.done?.(); }
     this.anims = this.anims.filter((a) => a.t < 1);
