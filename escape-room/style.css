@@ -36,13 +36,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d1a;
               linear-gradient(180deg, transparent calc(33.3% - .5px), rgba(255,255,255,.28) 33.3%, transparent calc(33.3% + .5px), transparent calc(66.6% - .5px), rgba(255,255,255,.28) 66.6%, transparent calc(66.6% + .5px)); }
 .vf-top { position: absolute; top: calc(var(--u) * 5); left: 0; right: 0; display: flex; justify-content: center; font-size: calc(var(--u) * 5.5); }
 #vfRec { color: #fff; background: #ea4335; padding: calc(var(--u) * 1) calc(var(--u) * 3); border-radius: calc(var(--u) * 4); font-weight: 700; text-shadow: none; }
-.vf-help { position: absolute; top: calc(var(--u) * 5); right: calc(var(--u) * 7); font-size: calc(var(--u) * 3.6); opacity: .8; }
+.vf-help { position: absolute; top: calc(var(--u) * 5); left: 0; right: 0; text-align: center; font-size: calc(var(--u) * 3.6); opacity: .8; }
+.recording .vf-help { display: none; }
 .vf-zoom { position: absolute; bottom: calc(var(--u) * 17); left: 50%; transform: translateX(-50%); font-size: calc(var(--u) * 4.4);
   background: rgba(0,0,0,.35); border-radius: 50%; width: calc(var(--u) * 11); height: calc(var(--u) * 11); display: grid; place-items: center; font-weight: 700; }
 .vf-modes { position: absolute; bottom: calc(var(--u) * 5); left: 0; right: 0; display: flex; justify-content: center; gap: calc(var(--u) * 1.6); }
 .vf-modes span { padding: calc(var(--u) * 1.4) calc(var(--u) * 3.4); border-radius: calc(var(--u) * 5); font-size: calc(var(--u) * 4.2); background: rgba(0,0,0,.32); }
 .vf-modes span.on { background: #fff; color: #1f1f1f; font-weight: 700; text-shadow: none; }
-.vf-shutter { position: absolute; right: calc(var(--u) * 5); top: 50%; width: calc(var(--u) * 17); height: calc(var(--u) * 17); margin-top: calc(var(--u) * -8.5);
+.vf-shutter { position: absolute; right: calc(var(--u) * 24); top: 50%; width: calc(var(--u) * 17); height: calc(var(--u) * 17); margin-top: calc(var(--u) * -8.5);
   border-radius: 50%; border: calc(var(--u) * 1.4) solid #fff; background: rgba(255,255,255,.35); box-shadow: 0 1px 6px rgba(0,0,0,.3); }
 .recording .vf-shutter { background: #ea4335; }
 #viewfinder[data-mode=selfie] .vf-zoom { display: none; }

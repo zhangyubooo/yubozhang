@@ -6,7 +6,9 @@ import { makePhone, handMaterials, portraitHand, landscapeHand, PH, SCREEN_ASPEC
 
 const ease = (t) => t * t * (3 - 2 * t);
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
-const TAN = Math.tan(THREE.MathUtils.degToRad(25)); // half of the overlay camera's 50° fov
+// a long, narrow lens for the overlay keeps the hands in natural proportion (no wide-angle bulge)
+const HUD_FOV = 24;
+const TAN = Math.tan(THREE.MathUtils.degToRad(HUD_FOV / 2));
 
 function lockScreen() {
   const w = 512, h = Math.round(512 * SCREEN_ASPECT);
@@ -43,7 +45,7 @@ export class PhoneHUD {
   constructor(E) {
     this.E = E;
     this.scene = new THREE.Scene();
-    this.cam = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.01, 5);
+    this.cam = new THREE.PerspectiveCamera(HUD_FOV, window.innerWidth / window.innerHeight, 0.02, 10);
     this.scene.add(new THREE.HemisphereLight(0xfffaf2, 0x9a9488, 1.5));
     const key = new THREE.DirectionalLight(0xffffff, 1.7); key.position.set(-0.6, 1, 0.9); this.scene.add(key);
     const rim = new THREE.DirectionalLight(0xdfe9ff, 0.6); rim.position.set(1, 0.3, -0.5); this.scene.add(rim);
@@ -56,7 +58,8 @@ export class PhoneHUD {
     this.phone = P.group; this.lockMesh = P.lock; this.feedMesh = P.feed;
     this.scene.add(this.phone);
     const mats = handMaterials();
-    this.handP = portraitHand(mats); this.handR = landscapeHand(mats, -1); this.handL = landscapeHand(mats, 1);
+    // hands a touch smaller than life (as first-person games do), scaled about the phone's centre
+    this.handP = portraitHand(mats, 0.88); this.handR = landscapeHand(mats, -1, 0.88); this.handL = landscapeHand(mats, 1, 0.88);
     this.phone.add(this.handP, this.handR, this.handL);
 
     this.t = 0; this.feedOn = false;
@@ -90,12 +93,12 @@ export class PhoneHUD {
     const loose = 1 - k;
 
     // poses
-    const dL = 0.38;
+    const dL = 0.8;
     const low = new THREE.Vector3(0.62 * dL * TAN * A, -0.5 * dL * TAN, -dL);
-    low.x += (this.sway.x + Math.cos(this.walkT * 4.6) * 0.004 * this.walkK) * loose;
-    low.y += (this.sway.y - Math.abs(Math.sin(this.walkT * 9.2)) * 0.006 * this.walkK) * loose;
-    const dH = Math.max(PH.h / (0.66 * 2 * TAN * A), PH.w / (0.56 * 2 * TAN));
-    const high = new THREE.Vector3(0, -0.004 * dH / 0.13, -dH);
+    low.x += (this.sway.x + Math.cos(this.walkT * 4.6) * 0.004 * this.walkK) * loose * 2;
+    low.y += (this.sway.y - Math.abs(Math.sin(this.walkT * 9.2)) * 0.006 * this.walkK) * loose * 2;
+    const dH = Math.max(PH.h / (0.6 * 2 * TAN * A), PH.w / (0.52 * 2 * TAN));
+    const high = new THREE.Vector3(0, -0.03 * dH * TAN, -dH);
     this.phone.position.lerpVectors(low, high, k);
     this.phone.quaternion.slerpQuaternions(this.qLow, this.qHigh, k);
 
@@ -103,7 +106,7 @@ export class PhoneHUD {
     this.handP.visible = this.t < 0.5;
     const kk = ease(clamp01((this.t - 0.5) / 0.5));
     this.handR.visible = this.handL.visible = this.t >= 0.5;
-    this.handR.position.x = this.handL.position.x = -(1 - kk) * 0.14;
+    this.handR.position.x = this.handL.position.x = -(1 - kk) * 0.2;
 
     // screen: live camera feed once raised, lock screen otherwise
     this.feedOn = this.t > 0.12;

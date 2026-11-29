@@ -64,54 +64,141 @@ export function makePhone({ lockMat, feedMat, frameColor = 0xB9D1C5, backColor =
 }
 
 // ---------- hands ----------
+// An articulated hand: shaped palm, three-segment fingers with knuckles and nails, a thumb with its
+// muscle pad, tapered wrist/forearm and a felt sleeve. Local frame (right hand): wrist at the origin,
+// fingers along +y, palm facing +z, thumb on +x. Each joint is a group you can rotate (pose()).
 const Y = new THREE.Vector3(0, 1, 0);
-const v = (x, y, z) => new THREE.Vector3(x, y, z);
-function limb(a, b, r, mat) {
-  const d = b.clone().sub(a), len = d.length();
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(1e-4, len), 6, 14), mat);
-  m.position.copy(a).add(b).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(Y, d.normalize());
-  return m;
-}
-function blob(p, s, mat, rz = 0) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mat); m.position.copy(p); m.scale.set(...s); m.rotation.z = rz; return m; }
-function forearm(g, a, dir, mats) {
-  dir.normalize();
-  g.add(limb(a, a.clone().addScaledVector(dir, 0.32), 0.022, mats.skin));
-  const s0 = a.clone().addScaledVector(dir, 0.075), s1 = a.clone().addScaledVector(dir, 0.45);
-  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.036, s1.distanceTo(s0), 20, 1, true), mats.sleeve);
-  sleeve.position.copy(s0).add(s1).multiplyScalar(0.5); sleeve.quaternion.setFromUnitVectors(Y, dir); g.add(sleeve);
-  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.009, 10, 24), mats.cuff);
-  cuff.position.copy(s0); cuff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir); g.add(cuff);
-}
 
 export function handMaterials() {
   const felt = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 1, sheen: 1, sheenColor: new THREE.Color(0xffe6dd), sheenRoughness: 0.6 });
-  return { skin: new THREE.MeshStandardMaterial({ color: 0xF2C7A8, roughness: 0.65 }), sleeve: felt(0xF6A593), cuff: felt(0xF5F2EB) };
+  return {
+    skin: new THREE.MeshPhysicalMaterial({ color: 0xF0C3A2, roughness: 0.52, sheen: 0.5, sheenColor: new THREE.Color(0xffc9b0), sheenRoughness: 0.4, emissive: 0x2a0e04, emissiveIntensity: 0.35 }),
+    crease: new THREE.MeshStandardMaterial({ color: 0xE3A98A, roughness: 0.6 }),
+    nail: new THREE.MeshPhysicalMaterial({ color: 0xF7D9CC, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.15 }),
+    sleeve: felt(0xF6A593), cuff: felt(0xF5F2EB),
+  };
 }
 
-// one hand holding the phone upright: thumb up the right edge, fingertips curling round the left edge
-export function portraitHand(mats) {
-  const g = new THREE.Group(), S = mats.skin;
-  g.add(blob(v(0.03, -0.052, -0.024), [0.043, 0.05, 0.019], S, -0.35));
-  g.add(limb(v(0.052, -0.08, -0.008), v(0.042, -0.048, 0.004), 0.0098, S));
-  g.add(limb(v(0.042, -0.048, 0.004), v(0.0345, -0.024, 0.0086), 0.0086, S));
-  [[-0.004, 0.0078], [-0.026, 0.0082], [-0.047, 0.0079], [-0.066, 0.0071]].forEach(([y, r]) => {
-    g.add(limb(v(0.024, y - 0.005, -0.017), v(-0.03, y, -0.013), r, S));
-    g.add(limb(v(-0.034, y, -0.011), v(-0.0405, y + 0.002, 0.0028), r * 0.95, S));
-  });
-  forearm(g, v(0.05, -0.088, -0.03), v(0.55, -0.75, -0.37), mats);
+// tapered capsule from y=0 (radius r0) to y=len (radius r1), slightly flattened front-to-back
+function segGeo(len, r0, r1, flat = 0.86) {
+  const pts = [];
+  for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + (i / 8) * (Math.PI / 2); pts.push(new THREE.Vector2(Math.max(1e-4, r0 * Math.cos(a)), r0 * Math.sin(a))); }
+  for (let i = 1; i <= 4; i++) { const t = i / 5; pts.push(new THREE.Vector2(r0 + (r1 - r0) * t + Math.sin(t * Math.PI) * 0.0007, len * t)); }
+  for (let i = 0; i <= 8; i++) { const a = (i / 8) * (Math.PI / 2); pts.push(new THREE.Vector2(Math.max(1e-4, r1 * Math.cos(a)), len + r1 * Math.sin(a))); }
+  const g = new THREE.LatheGeometry(pts, 18);
+  g.scale(1, 1, flat);
   return g;
 }
+const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+const ellip = (mat, s, p, r = [0, 0, 0]) => { const m = mesh(new THREE.SphereGeometry(1, 24, 18), mat, ...p); m.scale.set(...s); m.rotation.set(...r); return m; };
 
-// sideways (landscape) grip on one end; s = -1 → right hand on the phone's bottom end, +1 → left hand on the top end
-export function landscapeHand(mats, s) {
-  const g = new THREE.Group(), S = mats.skin;
-  g.add(blob(v(-0.004, s * 0.087, -0.017), [0.031, 0.022, 0.016], S));
-  g.add(limb(v(-0.048, s * 0.094, -0.012), v(-0.041, s * 0.077, 0.002), 0.0092, S));
-  g.add(limb(v(-0.041, s * 0.077, 0.002), v(-0.0342, s * 0.067, 0.0082), 0.008, S));
-  g.add(limb(v(0.028, s * 0.1, -0.014), v(0.0405, s * 0.08, -0.004), 0.0078, S));
-  g.add(limb(v(0.0405, s * 0.08, -0.004), v(0.0398, s * 0.063, 0.0008), 0.0071, S));
-  [0.022, 0.006, -0.01].forEach((x) => g.add(limb(v(x, s * 0.074, -0.014), v(x + 0.003, s * 0.036, -0.0115), 0.0068, S)));
-  forearm(g, v(-0.022, s * 0.1, -0.034), v(-0.85, s * 0.3, -0.43), mats);
+const FINGERS = [ // name, knuckle x, knuckle y, [proximal, middle, distal] lengths, base radius
+  ['index', 0.0295, 0.0925, [0.043, 0.025, 0.020], 0.0089],
+  ['middle', 0.0098, 0.0965, [0.047, 0.029, 0.022], 0.0092],
+  ['ring', -0.0098, 0.0935, [0.044, 0.027, 0.021], 0.0087],
+  ['pinky', -0.0285, 0.085, [0.034, 0.020, 0.018], 0.0076],
+];
+
+export function makeHand(mats) {
+  const root = new THREE.Group();
+  const S = mats.skin;
+  // palm: rounded slab, narrower at the wrist, knuckle line sloping down to the little finger
+  const pg = new RoundedBoxGeometry(0.083, 0.1, 0.027, 5, 0.011);
+  const pa = pg.attributes.position;
+  for (let i = 0; i < pa.count; i++) {
+    let x = pa.getX(i), y = pa.getY(i) + 0.05, z = pa.getZ(i);
+    const t = THREE.MathUtils.clamp(y / 0.1, 0, 1);
+    x *= 0.8 + 0.2 * Math.sqrt(t);
+    if (y > 0.06) y -= 0.011 * THREE.MathUtils.clamp(-x / 0.04, 0, 1) * ((y - 0.06) / 0.04);
+    z *= 0.85 + 0.15 * Math.sin(t * Math.PI);
+    if (z > 0) z -= 0.0025 * Math.sin(t * Math.PI) * Math.cos((x / 0.042) * Math.PI / 2); // slight hollow of the palm
+    pa.setXYZ(i, x, y, z);
+  }
+  pg.computeVertexNormals();
+  root.add(mesh(pg, S));
+  root.add(ellip(S, [0.021, 0.033, 0.0125], [0.021, 0.03, 0.0085], [0, 0, -0.35]));   // thumb pad (thenar)
+  root.add(ellip(S, [0.017, 0.036, 0.0105], [-0.025, 0.036, 0.0075], [0, 0, 0.08]));  // heel on the little-finger side
+  // wrist + forearm (tapered, oval)
+  const fp = [[0.0001, 0.012], [0.024, 0.012], [0.0232, -0.01], [0.0236, -0.04], [0.026, -0.1], [0.0295, -0.18], [0.031, -0.28], [0.0001, -0.28]].map(([r, y]) => new THREE.Vector2(r, y));
+  const fg = new THREE.LatheGeometry(fp, 24); fg.scale(1.18, 1, 0.72);
+  root.add(mesh(fg, S));
+  // sleeve with a rolled cream cuff
+  const sl = new THREE.CylinderGeometry(0.041, 0.044, 0.36, 28, 1, true); sl.translate(0, -0.075 - 0.18, 0); sl.scale(1.1, 1, 0.85);
+  root.add(mesh(sl, mats.sleeve));
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.0115, 12, 32), mats.cuff); cuff.rotation.x = Math.PI / 2; cuff.position.y = -0.072; cuff.scale.set(1.1, 0.85, 1); root.add(cuff);
+  const fold = new THREE.Mesh(new THREE.TorusGeometry(0.043, 0.004, 8, 32), mats.sleeve); fold.rotation.x = Math.PI / 2; fold.position.y = -0.13; fold.scale.set(1.1, 0.85, 1); root.add(fold);
+
+  // fingers: knuckle bump + three jointed segments, nail on the last one
+  const chain = (lens, r, nailMat) => {
+    const joints = []; let parent = null, rr = r;
+    lens.forEach((L, k) => {
+      const j = new THREE.Group();
+      if (parent) { j.position.y = lens[k - 1]; parent.add(j); }
+      const r1 = rr * (k === 2 ? 0.86 : 0.93);
+      j.add(mesh(segGeo(L, rr, r1), S));
+      if (k < 2) { const c = mesh(new THREE.TorusGeometry(r1 * 0.98, 0.0006, 4, 18, Math.PI * 0.7), mats.crease, 0, L, 0); c.rotation.set(Math.PI / 2, 0, Math.PI * 0.15); c.scale.z = 0.86; j.add(c); }
+      if (k === 2) { const n = ellip(nailMat, [r1 * 0.78, L * 0.42, r1 * 0.3], [0, L * 0.58, -r1 * 0.74]); j.add(n); }
+      joints.push(j); parent = j; rr = r1;
+    });
+    return joints;
+  };
+  const fingers = FINGERS.map(([name, x, y, lens, r]) => {
+    const base = new THREE.Group(); base.position.set(x, y, 0); root.add(base);
+    base.add(ellip(S, [r * 1.05, r * 0.9, r * 0.9], [0, -0.002, -0.006])); // knuckle on the back
+    const j = chain(lens, r, mats.nail); base.add(j[0]);
+    return { base, j };
+  });
+  // thumb: set at the side of the palm, angled out and forward
+  const tb = new THREE.Group(); tb.position.set(0.031, 0.02, 0.005); root.add(tb);
+  tb.rotation.order = 'ZXY';
+  const tj = chain([0.044, 0.032, 0.027], 0.0128, mats.nail);
+  tb.add(tj[0]);
+
+  const pose = (p) => {
+    p.fingers.forEach(([spread, a, b, c], i) => {
+      const f = fingers[i]; f.base.rotation.set(0, 0, spread); f.j[0].rotation.x = a; f.j[1].rotation.x = b; f.j[2].rotation.x = c;
+    });
+    const [tz, tx, ty, a, b, c] = p.thumb;
+    tb.rotation.set(tx, ty, tz); tj[0].rotation.x = a; tj[1].rotation.x = b; tj[2].rotation.x = c;
+  };
+  return { root, pose };
+}
+
+// Grips, in the phone's local frame (centre of the phone, screen +z, top +y).
+// portrait: right hand, phone upright, thumb on the right edge, fingertips curling round the left edge.
+// landscape: right hand on the phone's bottom end (which is on your right when it's held sideways);
+// the left hand is the same grip mirrored onto the top end.
+// A grip = wrist position, the direction the fingers point (f) and the direction the palm faces (n).
+export const GRIPS = {
+  portrait: {
+    pos: [0.05, -0.085, -0.028], f: [-0.62, 0.55, 0.18], n: [0.25, 0.1, 0.96],
+    pose: { fingers: [[0.05, 0.35, 1.3, 0.75], [0, 0.3, 1.35, 0.8], [-0.05, 0.35, 1.35, 0.8], [-0.12, 0.45, 1.3, 0.8]], thumb: [-0.7, 0.5, -0.6, 0.15, 0.2, 0.15] },
+  },
+  landscape: {
+    pos: [-0.07, -0.106, -0.028], f: [0.97, 0.25, 0], n: [-0.25, 0.97, -0.2],
+    pose: { fingers: [[0.08, 0.75, 1.05, 0.4], [0, 0.95, 1.2, 0.6], [-0.05, 1.05, 1.1, 0.6], [-0.1, 1.15, 1.0, 0.6]], thumb: [-0.342, 0.25, -1.5, 0.35, 0.6, 0.5] },
+  },
+};
+
+const _m = new THREE.Matrix4();
+export function placeHand(hand, g) {
+  hand.root.position.set(...g.pos);
+  const y = new THREE.Vector3(...g.f).normalize();
+  const z = new THREE.Vector3(...g.n); z.addScaledVector(y, -z.dot(y)).normalize();
+  const x = new THREE.Vector3().crossVectors(y, z);
+  hand.root.quaternion.setFromRotationMatrix(_m.makeBasis(x, y, z));
+  hand.pose(g.pose);
+}
+
+// one hand holding the phone upright
+export function portraitHand(mats, k = 1) {
+  const h = makeHand(mats); placeHand(h, GRIPS.portrait);
+  const g = new THREE.Group(); g.add(h.root); g.userData.hand = h; g.scale.setScalar(k); return g;
+}
+// sideways grip on one end; s = -1 → right hand on the bottom end, +1 → left hand on the top end (mirror)
+export function landscapeHand(mats, s, k = 1) {
+  const h = makeHand(mats); placeHand(h, GRIPS.landscape);
+  const g = new THREE.Group(); g.add(h.root); g.userData.hand = h;
+  g.scale.set(k, k * (s > 0 ? -1 : 1), k); // s > 0: mirror across the phone's middle → a left hand on the other end
   return g;
 }
