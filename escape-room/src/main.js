@@ -10,6 +10,8 @@ import { setupLook } from './look.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UI } from './ui.js';
 import { Game } from './game.js';
+import { PhoneHUD } from './hud.js';
+import { SCREEN_ASPECT } from './phone.js';
 
 const MODEL_URL = 'models/escape_room.glb';
 const EYE = 1.6;      // eye height (m)
@@ -35,8 +37,13 @@ scene.add(camera);
 const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
-// front camera for selfies (the game positions it in front of the player)
-const selfieCam = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 200);
+// the phone's cameras: rear (follows your eyes, zooms) and front (selfies; the game places it at arm's length).
+// Their pictures show on the phone screen; layer 2 = your own avatar (selfie only), layer 3 = Night Sight extras.
+const PHONE_FOV = 60;
+const phoneCam = new THREE.PerspectiveCamera(PHONE_FOV, SCREEN_ASPECT, 0.05, 200);
+phoneCam.layers.enable(3);
+const selfieCam = new THREE.PerspectiveCamera(60, SCREEN_ASPECT, 0.05, 200);
+selfieCam.layers.enable(2);
 scene.add(selfieCam);
 const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.25, 0.6, 1.0);
 composer.addPass(bloom);
@@ -49,7 +56,7 @@ const ui = new UI();
 const E = {
   THREE, scene, camera, renderer, controls, ui,
   named: {}, colliders: [], occluders: [], clickables: new Set(),
-  night: false, game: null, look: null, bloom, selfie: false, selfieCam,
+  night: false, game: null, look: null, bloom, selfie: false, selfieCam, phoneCam, walking: false,
 };
 
 E.get = (n) => { const o = E.named[n]; if (!o) console.warn('[missing object]', n); return o; };
@@ -84,7 +91,12 @@ const setGlow = (obj, on) => obj?.traverse((m) => {
   m.material.emissive.copy(m.userData.baseEm);
   if (on) m.material.emissive.addScalar(0.18);
 });
-E.render = () => { renderPass.camera = E.selfie ? selfieCam : camera; composer.render(); };
+E.render = () => { renderPass.camera = camera; composer.render(); E.hud?.render(renderer); };
+E.syncPhoneCam = () => { phoneCam.position.copy(camera.position); phoneCam.quaternion.copy(camera.quaternion); phoneCam.updateMatrixWorld(); };
+E.shotCam = () => (E.selfie ? selfieCam : phoneCam);
+E.setZoom = (z) => { phoneCam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(PHONE_FOV / 2)) / z)); phoneCam.updateProjectionMatrix(); };
+// Night Sight brightens only what the phone sees, not your own eyes
+E.feedExposure = () => (E.night ? (E.zone() === 'room2' ? 3.5 : 1.1) : 0.92);
 E.removeClickable = (obj) => { E.clickables.delete(obj); E.partsOf(obj).forEach((p) => E.clickables.delete(p)); };
 E.setCollider = (name, on) => { const c = E.colliders.find((c) => c.name === name); if (c) c.enabled = on; };
 E.zone = () => {
@@ -98,8 +110,9 @@ const firstShownHit = (hits) => hits.find((h) => isShown(h.object));
 
 // Is `obj` in this photo? centred-ish in frame, close enough, and not hidden behind something.
 const _ray = new THREE.Raycaster();
-E.inShot = (obj, { maxDist = 6, margin = 0.7, los = true, force = false, cam = camera } = {}) => {
+E.inShot = (obj, { maxDist = 6, margin = 0.7, los = true, force = false, cam = E.shotCam() } = {}) => {
   if (!obj || (!force && !isShown(obj))) return false;
+  if (cam === phoneCam) E.syncPhoneCam();
   const box = new THREE.Box3().setFromObject(obj);
   const c = box.getCenter(new THREE.Vector3());
   const camPos = cam.getWorldPosition(new THREE.Vector3());
@@ -117,19 +130,35 @@ E.inShot = (obj, { maxDist = 6, margin = 0.7, los = true, force = false, cam = c
   return h.distance > d - r;
 };
 
-// Render the current view into a JPEG (optionally blurred, optionally from the "front camera").
+// Take the picture the phone sees (rear or front camera) as a JPEG, optionally blurred.
+// Renders full-screen through the same post chain, then crops to the phone's screen shape.
 const snapCanvas = document.createElement('canvas');
-E.withSelfie = (fn) => { const prev = E.selfie; E.selfie = true; try { return fn(selfieCam); } finally { E.selfie = prev; } };
 E.snapshot = ({ w = 960, filter = '' } = {}) => {
-  E.render();
-  const src = renderer.domElement;
-  const h = Math.round((w * src.height) / src.width);
+  const cam = E.shotCam();
+  if (cam === phoneCam) E.syncPhoneCam();
+  const src = renderer.domElement, Ac = src.width / src.height, As = SCREEN_ASPECT;
+  const fov0 = cam.fov, a0 = cam.aspect;
+  let sx = 0, sy = 0, sw = src.width, sh = src.height;
+  if (Ac >= As) { sw = Math.round(src.height * As); sx = Math.round((src.width - sw) / 2); }
+  else {
+    cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov0 / 2)) * As / Ac));
+    sh = Math.round(src.width / As); sy = Math.round((src.height - sh) / 2);
+  }
+  cam.aspect = Ac; cam.updateProjectionMatrix();
+  const ex = renderer.toneMappingExposure, bs = bloom.strength;
+  renderer.toneMappingExposure = E.feedExposure(); bloom.strength = E.night ? 0.15 : 0.25;
+  renderPass.camera = cam; composer.render(); renderPass.camera = camera;
+  renderer.toneMappingExposure = ex; bloom.strength = bs;
+  cam.fov = fov0; cam.aspect = a0; cam.updateProjectionMatrix();
+  const h = Math.round(w / As);
   snapCanvas.width = w; snapCanvas.height = h;
   const g = snapCanvas.getContext('2d');
   g.filter = filter || 'none';
-  g.drawImage(src, 0, 0, w, h);
+  g.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
   g.filter = 'none';
-  return snapCanvas.toDataURL('image/jpeg', 0.88);
+  const url = snapCanvas.toDataURL('image/jpeg', 0.88);
+  E.render(); // put the normal view (with the phone) back on screen
+  return url;
 };
 E.snapshotCanvas = () => snapCanvas;
 
@@ -217,9 +246,10 @@ function collides(x, z) {
 }
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3();
 function move(dt) {
-  if (!controls.isLocked) return;
+  if (!controls.isLocked) { E.walking = false; return; }
   const f = k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown');
   const s = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft');
+  E.walking = !!(f || s);
   if (!f && !s) return;
   camera.getWorldDirection(_fwd); _fwd.y = 0; _fwd.normalize();
   _right.crossVectors(_fwd, camera.up).normalize();
@@ -253,9 +283,8 @@ E.interact = () => { if (hovered) hovered.userData.onClick?.(hovered); };
 // ---------- lighting by zone (room 2 is dark) ----------
 function updateLighting(dt) {
   E.look?.update(dt, E.zone());
-  const night = E.night && E.zone() === 'room2';
-  renderer.toneMappingExposure = E.night ? (night ? 3.5 : 1.1) : 0.92;
-  bloom.strength = E.night ? 0.15 : 0.25;
+  renderer.toneMappingExposure = 0.92;
+  bloom.strength = 0.25;
 }
 
 // ---------- loop ----------
@@ -266,15 +295,20 @@ renderer.setAnimationLoop(() => {
   updateLighting(dt);
   E.game?.update(dt);
   updateHover();
+  E.hud.update(dt, !!E.game?.phone.active);
+  E.syncPhoneCam();
+  if (E.hud.feedOn) E.hud.renderFeed(renderer);
   E.render();
 });
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  selfieCam.aspect = camera.aspect; selfieCam.updateProjectionMatrix();
+  E.hud.resize();
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
 });
+
+E.hud = new PhoneHUD(E);
 
 window.__E = E; // handy for debugging in the browser console

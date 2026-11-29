@@ -1,6 +1,7 @@
 // 3D felt-toy characters: Sam, the elves and Santa, built from soft primitives.
 // Local +z is "forward". The root sits on the floor.
 import * as THREE from 'three';
+import { makePhone } from './phone.js';
 
 const felt = (c, sheen = 0xffffff) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 1, sheen: 1, sheenColor: new THREE.Color(sheen), sheenRoughness: 0.5 });
 const skinMat = () => new THREE.MeshStandardMaterial({ color: 0xF2C7A8, roughness: 0.65 });
@@ -85,11 +86,17 @@ export class Character {
       const p = new THREE.Group(); p.position.set((bodyR + 0.02) * s, 0.36, 0);
       p.add(m(new THREE.CapsuleGeometry(0.05, 0.19, 8, 16), body, 0, -0.12, 0));
       const cuff = m(new THREE.TorusGeometry(0.05, 0.018, 8, 20), isSanta ? felt(0xFBF8F2) : cream, 0, -0.235, 0); cuff.rotation.x = Math.PI / 2; p.add(cuff);
-      const mit = isSanta ? felt(0x3b302a) : hatF;
+      const mit = isSanta ? felt(0x3b302a) : L.human ? skin : hatF;
       const hand = m(new THREE.SphereGeometry(1, 16, 12), mit, 0, -0.29, 0); hand.scale.set(0.055, 0.065, 0.045); p.add(hand);
       p.add(m(new THREE.SphereGeometry(0.022, 10, 8), mit, -0.03 * s * -1, -0.27, 0.035));
       this.torso.add(p); return p;
     });
+    // the visitor holds their phone out for selfies (back of the phone faces the front camera)
+    if (L.human) {
+      const ph = makePhone({ lockMat: new THREE.MeshBasicMaterial({ color: 0x223 }), feedMat: new THREE.MeshBasicMaterial() }).group;
+      ph.scale.setScalar(1 / L.scale); ph.position.set(0, -0.33, 0.01); ph.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+      this.arms[0].add(ph); this.heldPhone = ph;
+    }
 
     // ---- head
     this.head = new THREE.Group(); this.head.position.y = 0.46; this.torso.add(this.head);
@@ -198,6 +205,7 @@ export class Character {
       bob = Math.sin(t * 2) * 0.006;
     }
     if (this.present.visible) { armL = -1.25; armR = -1.25; armLz = 0.25; armRz = -0.25; }
+    if (this.selfieHold) { armR = -1.95; armRz = -0.32; }
     if (this.talkLeft > 0) {
       this.talkLeft -= dt;
       if (!this.present.visible && this.mode !== 'cheer' && this.mode !== 'walk') { armR = -0.7 + Math.sin(t * 3.2) * 0.25; armRz = -0.35 + Math.sin(t * 2.1) * 0.15; }

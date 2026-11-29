@@ -26,21 +26,21 @@
 <div id="dialogue" class="hidden"><b id="dlgName"></b><span id="dlgText"></span></div>
 <div id="toasts"></div>
 
-<!-- Pixel viewfinder -->
-<div id="viewfinder" class="hidden">
-  <div class="vf-frame"></div>
+<!-- camera UI, pinned onto the phone screen when the phone is raised -->
+<div id="viewfinder" class="hidden vf-wait">
+  <div class="vf-grid"></div>
   <div class="vf-top">
     <span id="vfRec" class="hidden">● REC <i id="vfRecT">0.0</i>s</span>
-    <span id="vfZoom">1.0×</span>
   </div>
+  <div class="vf-help">Click shutter · Wheel zoom · Right-click lower</div>
+  <div class="vf-zoom" id="vfZoom">1.0×</div>
   <div class="vf-modes">
-    <span data-m="photo">1 · Photo</span>
-    <span data-m="magic">2 · Magic Capture</span>
-    <span data-m="night">3 · Night Sight</span>
-    <span data-m="selfie">4 · Selfie</span>
+    <span data-m="photo">1 Photo</span>
+    <span data-m="magic">2 Magic Capture</span>
+    <span data-m="night">3 Night Sight</span>
+    <span data-m="selfie">4 Selfie</span>
   </div>
   <div class="vf-shutter"></div>
-  <div class="vf-help">Left-click shutter · Wheel zoom · Right-click put phone away</div>
 </div>
 <div id="flash"></div>
 

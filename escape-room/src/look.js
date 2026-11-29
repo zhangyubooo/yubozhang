@@ -275,18 +275,6 @@ function buildTextures() {
     grd.addColorStop(0, '#fff'); grd.addColorStop(0.4, 'rgba(255,255,255,.8)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
   }).tex;
-  T.mailEmblem = canvasTex(512, 384, (g, w, h) => {
-    g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 40); g.fill();
-    // plain envelope placeholder — the team can drop in official brand artwork here
-    const x0 = 110, y0 = 70, x1 = w - 110, y1 = h - 110;
-    g.fillStyle = '#fdf6e8'; g.fillRect(x0, y0, x1 - x0, y1 - y0);
-    g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = PAL.coralDeep;
-    g.strokeRect(x0, y0, x1 - x0, y1 - y0);
-    g.beginPath(); g.moveTo(x0, y0); g.lineTo(w / 2, (y0 + y1) / 2); g.lineTo(x1, y0); g.stroke();
-    g.fillStyle = PAL.coralDeep; g.beginPath(); g.arc(w / 2, (y0 + y1) / 2 + 6, 18, 0, 7); g.fill();
-    g.fillStyle = '#3c4043'; g.font = 'bold 52px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center';
-    g.fillText('Letters to Santa', w / 2, h - 36);
-  }).tex;
   T.sign = canvasTex(512, 160, (g, w, h) => {
     g.fillStyle = PAL.sage; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 70); g.fill();
     g.fillStyle = PAL.cream; g.font = 'bold 66px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -648,11 +636,60 @@ export function setupLook(E) {
   ribbonOn(E.get('int_present_orange'), M.ribbonGold);
   for (let i = 1; i <= 4; i++) { const d = E.named[`int_present_decoy_0${i}`]; if (d) ribbonOn(d, pick([M.ribbonGold, M.ribbonRed, M.ribbonWhite])); }
 
-  // mailboxes: emblem plate (slot, flag, hinges are modelled in Rhino)
-  for (let i = 1; i <= 3; i++) {
-    const body = E.named[`mailbox_0${i}_body`]; if (!body) continue;
-    const b = new THREE.Box3().setFromObject(body), c = b.getCenter(V());
-    add(mesh(new THREE.PlaneGeometry(0.56, 0.36), std({ map: T.mailEmblem, roughness: 0.4 }), c.x, 1.06, b.max.z + 0.004));
+  // ---------- mailboxes: glossy white, with one bright colour sweep running across all three ----------
+  {
+    const STOPS = ['#FF6FA3', '#FF4B4B', '#FF8A1F', '#FFC21A', '#1DB866', '#00A9C4', '#3A86FF'].map((c) => new THREE.Color(c));
+    const grad = (t) => {
+      t = Math.min(1, Math.max(0, t)) * (STOPS.length - 1);
+      const i = Math.min(STOPS.length - 2, Math.floor(t));
+      return STOPS[i].clone().lerp(STOPS[i + 1], t - i);
+    };
+    const bodies = [1, 2, 3].map((i) => E.named[`mailbox_0${i}_body`]).filter(Boolean);
+    const row = new THREE.Box3(); bodies.forEach((b) => row.union(new THREE.Box3().setFromObject(b)));
+    const x0 = row.min.x, x1 = row.max.x;
+    const gloss = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.12 });
+    const white = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.15 });
+    const grey = std({ color: 0xDADCE0, metalness: 0.55, roughness: 0.3 });
+    const charcoal = std({ color: 0x5F6368, roughness: 0.45 });
+    const put = (o, mat) => o && o.traverse((m) => {
+      if (!m.isMesh) return;
+      m.material = m.userData.ownMat ? mat.clone() : mat; delete m.userData.baseEm;
+    });
+    const sweep = (o) => o && (o.updateWorldMatrix(true, true), o.traverse((m) => {
+      if (!m.isMesh) return;
+      const pos = m.geometry.attributes.position, col = new Float32Array(pos.count * 3), p = V();
+      for (let i = 0; i < pos.count; i++) { p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); const c = grad((p.x - x0) / (x1 - x0)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      m.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    }) || put(o, gloss));
+    bodies.forEach((b) => put(b, white));
+    [1, 2, 3].forEach((i) => sweep(E.named[`int_mailbox_0${i}_lid`]));
+    sweep(E.named.dtl_mailbox_bands__enamelRed); sweep(E.named.dtl_mailbox_flags__enamelRed);
+    ['dtl_mailbox_slots__brass', 'dtl_mailbox_hinges__brass', 'dtl_mailbox_flagpoles__darkMetal', 'dtl_mailbox_plinths__darkMetal'].forEach((n) => put(E.named[n], grey));
+    [1, 2, 3].forEach((i) => put(E.named[`int_mailbox_0${i}_lid__brass_handle`], grey));
+    put(E.named.dtl_mailbox_slot_holes__black, charcoal);
+
+    // emblem plate on each front: that box's slice of the colour sweep + a clean label
+    const MAIL_EMBLEM_URL = null; // optional: path to the team's own artwork, e.g. 'assets/mail_emblem.png'
+    const plates = bodies.map((body, k) => {
+      const b = new THREE.Box3().setFromObject(body), c = b.getCenter(V());
+      const tA = (b.min.x - x0) / (x1 - x0), tB = (b.max.x - x0) / (x1 - x0);
+      const tex = canvasTex(512, 384, (g, w, h) => {
+        g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 44); g.fill();
+        const lg = g.createLinearGradient(40, 0, w - 40, 0);
+        for (let j = 0; j <= 6; j++) lg.addColorStop(j / 6, '#' + grad(tA + (tB - tA) * (j / 6)).getHexString());
+        g.fillStyle = lg; g.beginPath(); g.roundRect(44, 52, w - 88, 92, 46); g.fill();
+        g.fillStyle = '#ffffff'; g.font = '700 56px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(String(k + 1), w / 2, 100);
+        g.fillStyle = '#3c4043'; g.font = '700 54px "Google Sans", Roboto, sans-serif';
+        g.fillText('Letters to Santa', w / 2, 228);
+        g.fillStyle = '#5f6368'; g.font = '500 32px "Google Sans", Roboto, sans-serif';
+        g.fillText('North Pole Mail  ·  Box ' + (k + 1) + ' of 3', w / 2, 290);
+      }).tex;
+      const mat = std({ map: tex, roughness: 0.35 });
+      add(mesh(new THREE.PlaneGeometry(0.56, 0.36), mat, c.x, 1.06, b.max.z + 0.004));
+      return mat;
+    });
+    if (MAIL_EMBLEM_URL) new THREE.TextureLoader().load(MAIL_EMBLEM_URL, (t) => { t.colorSpace = THREE.SRGBColorSpace; plates.forEach((m) => { m.map = t; m.needsUpdate = true; }); });
   }
 
   // keypad glow (front face of the keypad)

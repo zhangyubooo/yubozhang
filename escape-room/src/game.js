@@ -98,6 +98,8 @@ export class Game {
     this.samLine = 0;
     // you, as seen by the front camera (only shown in selfie mode)
     this.avatar = new Character(LOOKS.visitor);
+    this.avatar.selfieHold = true; // arm out, phone in hand
+    this.avatar.root.traverse((o) => o.layers.set(2)); // only the front camera sees you
     this.avatar.root.visible = false; E.scene.add(this.avatar.root);
   }
 
@@ -257,6 +259,8 @@ export class Game {
     this.starLines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x9fb4ff, transparent: true, opacity: 0.35, fog: false }));
     E.scene.add(this.starLines);
     this.starsFaint.visible = this.starLines.visible = false;
+    // only the phone's camera sees these (Night Sight)
+    [this.starsFaint, this.starLines].forEach((o) => o.traverse((c) => c.layers.set(3)));
     this.starTarget = E.get('marker_star_center');
 
     // star map on the west wall (self-lit so it reads in the dark)
@@ -368,9 +372,7 @@ export class Game {
     this.ui.viewfinder(this.phone.active, m, 70 / this.phone.fov);
   }
   applyFov() {
-    const cam = this.E.camera;
-    cam.fov = this.phone.active ? this.phone.fov : 70;
-    cam.updateProjectionMatrix();
+    this.E.setZoom(70 / this.phone.fov); // zoom is the phone camera's; your eyes stay at 70°
     this.ui.viewfinder(this.phone.active, this.phone.mode, 70 / this.phone.fov);
   }
 

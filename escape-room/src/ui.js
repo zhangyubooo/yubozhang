@@ -64,9 +64,22 @@ export class UI {
   // ---- viewfinder ----
   viewfinder(on, mode, zoom = 1) {
     $('viewfinder').classList.toggle('hidden', !on);
+    $('viewfinder').dataset.mode = mode;
     $('crosshair').classList.toggle('hidden', on);
     document.querySelectorAll('.vf-modes span').forEach((s) => s.classList.toggle('on', s.dataset.m === mode));
     $('vfZoom').textContent = zoom.toFixed(1) + '×';
+  }
+  // pin the camera UI (and the shutter flash) onto the phone's screen; null while it's still moving
+  vfRect(r) {
+    const v = $('viewfinder');
+    v.classList.toggle('vf-wait', !r);
+    if (!r) return;
+    const o = this._vf;
+    if (o && Math.abs(o.x - r.x) < 0.5 && Math.abs(o.y - r.y) < 0.5 && Math.abs(o.w - r.w) < 0.5 && Math.abs(o.h - r.h) < 0.5) return;
+    this._vf = r;
+    for (const el of [v, $('flash')]) Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', right: 'auto', bottom: 'auto' });
+    v.style.setProperty('--u', (r.h / 100) + 'px');
+    $('flash').style.borderRadius = (r.h * 0.12) + 'px';
   }
   recording(on, t = 0) {
     $('viewfinder').classList.toggle('recording', on);
