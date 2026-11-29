@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { canvasTex } from './textures.js';
+import { buildSurfaces, applySurface } from './surface.js';
 
 // ---------- tiny helpers ----------
 function mulberry32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -298,6 +299,7 @@ function buildTextures() {
 
 // ---------- materials ----------
 const M = {};
+const SFfelt = () => { const t = M.SF.felt.normal.clone(); t.repeat.set(4, 4); t.needsUpdate = true; return t; };
 function buildMaterials() {
   M.floor = std({ map: T.floor, roughness: 0.55 });
   M.wall = std({ map: T.wall, roughness: 0.85 });
@@ -336,6 +338,25 @@ function buildMaterials() {
   M.paper = std({ color: 0xF6A593, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
   M.paperCream = std({ color: 0xF8F3EA, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
   M.burlap = std({ color: 0x8d6e4a, roughness: 0.95 });
+
+  // ---- surface realism: bump + roughness variation, varnish and enamel coats ----
+  const SF = buildSurfaces(); M.SF = SF;
+  applySurface(M.floor, SF.floor, { normalScale: 0.6 });
+  applySurface(M.wall, SF.wall, { normalScale: 0.9 });
+  applySurface(M.ceil, SF.plaster, { normalScale: 0.5, repeat: 2 });
+  applySurface(M.plaster, SF.plaster, { normalScale: 0.8 });
+  applySurface(M.brick, SF.plaster, { normalScale: 0.8 });
+  applySurface(M.siding, SF.wood, { normalScale: 0.4 });
+  applySurface(M.r2wall, SF.plaster, { normalScale: 1.2, repeat: 2 });
+  applySurface(M.r2floor, SF.slate, { normalScale: 0.8 });
+  applySurface(M.snow, SF.snow, { normalScale: 0.9, repeat: 2 });
+  applySurface(M.street, SF.snow, { normalScale: 0.7, repeat: 3 });
+  const varnish = (old) => applySurface(new THREE.MeshPhysicalMaterial({ map: old.map, clearcoat: 0.3, clearcoatRoughness: 0.4 }), SF.wood, { normalScale: 0.5 });
+  M.walnut = varnish(M.walnut); M.lightWood = varnish(M.lightWood);
+  const enamel = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.2 });
+  M.enamelWhite = enamel(0xF3EEE4); M.enamelRed = enamel(0xE8826E); M.sleighRed = enamel(0xE07A63);
+  M.brass.roughness = 0.24; M.gold.roughness = 0.2; M.metal.roughness = 0.28;
+  [M.pine, M.pineLight, M.feltSage, M.feltSageDeep, M.feltCoral, M.feltCream, M.cushion].forEach((m) => applySurface(m, SF.felt, { normalScale: 0.5, repeat: 3 }));
 }
 
 export function setupLook(E) {
@@ -397,15 +418,15 @@ export function setupLook(E) {
   const L = (light, zone, base) => { light.userData.base = base; light.intensity = base; groups[zone].push(light); scene.add(light); if (light.target) scene.add(light.target); return light; };
   RectAreaLightUniformsLib.init();
   // bright, soft daylight: sky fill + a skylight + window light, one soft shadow caster
-  const hemi = new THREE.HemisphereLight(0xfffaf2, 0xcdbfa6, 0.8); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(0xfffaf2, 0xb9a88c, 0.16); scene.add(hemi);
   const area = (w, h, pos, look, base, color = 0xfff4e4) => {
     const a = L(new THREE.RectAreaLight(color, 0, w, h), 'room1', base);
     a.position.copy(pos); a.lookAt(look); return a;
   };
-  area(4.2, 2.2, V(0, 3.97, -3.8), V(0, 0, -3.8), 4);
-  area(1.2, 1.5, V(-4.95, 1.75, -6.0), V(0, 1.2, -6.0), 4, 0xf0f5ff);
-  area(1.2, 1.5, V(-3.0, 1.75, -0.05), V(-3.0, 1.2, -4), 3, 0xf0f5ff);
-  area(1.2, 1.5, V(3.0, 1.75, -0.05), V(3.0, 1.2, -4), 3, 0xf0f5ff);
+  area(4.2, 2.2, V(0, 3.97, -3.8), V(0, 0, -3.8), 3.0);
+  area(1.2, 1.5, V(-4.95, 1.75, -6.0), V(0, 1.2, -6.0), 2.6, 0xf0f5ff);
+  area(1.2, 1.5, V(-3.0, 1.75, -0.05), V(-3.0, 1.2, -4), 2, 0xf0f5ff);
+  area(1.2, 1.5, V(3.0, 1.75, -0.05), V(3.0, 1.2, -4), 2, 0xf0f5ff);
   // skylight opening (bright sky panel framed in pale oak)
   { const sky = canvasTex(512, 256, (g, w, h) => { const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, '#d9e7f3'); grd.addColorStop(1, '#f6efe6'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(R(0, w), R(0, h), R(40, 110), R(12, 26), 0, 0, 7); g.fill(); } }).tex;
@@ -421,7 +442,7 @@ export function setupLook(E) {
     L(new THREE.PointLight(0xffd7b8, 0, 6, 1.6), 'room1', 1.6).position.set(x, 3.2, z);
   });
   // soft key from the skylight (casts the only shadows)
-  const key = L(new THREE.SpotLight(0xfff3e2, 0, 16, 1.25, 1.0, 1.0), 'room1', 38);
+  const key = L(new THREE.SpotLight(0xfff3e2, 0, 16, 1.25, 1.0, 1.0), 'room1', 30);
   key.position.set(0.6, 3.95, -3.6); key.target.position.set(-0.4, 0, -4.4);
   key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 6;
   const spotOn = (from, to, base, color = 0xfff0dc, angle = 0.42) => {
@@ -430,6 +451,22 @@ export function setupLook(E) {
   };
   const cal = E.worldCenter(E.get('calendar_frame'));
   spotOn(V(cal.x, 3.75, cal.z + 2.2), cal, 4);
+  const pane = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    g.filter = 'blur(2px)'; g.fillStyle = '#fff';
+    const x0 = w * 0.16, y0 = h * 0.12, ww = w * 0.68, hh = h * 0.76, bar = 9;
+    [[x0, y0, ww / 2 - bar / 2, hh / 2 - bar / 2], [x0 + ww / 2 + bar / 2, y0, ww / 2 - bar / 2, hh / 2 - bar / 2],
+     [x0, y0 + hh / 2 + bar / 2, ww / 2 - bar / 2, hh / 2 - bar / 2], [x0 + ww / 2 + bar / 2, y0 + hh / 2 + bar / 2, ww / 2 - bar / 2, hh / 2 - bar / 2]].forEach(([x, y, a, b]) => g.fillRect(x, y, a, b));
+  }).tex;
+  pane.colorSpace = THREE.NoColorSpace;
+  const sunSpots = [];
+  [[-3.0, -3.7], [3.0, -2.3]].forEach(([x, tx]) => {
+    const s = L(new THREE.SpotLight(0xffe2b8, 0, 12, 0.5, 0.08, 1.0), 'room1', 34);
+    s.position.set(x + 0.35, 2.6, -0.25); s.target.position.set(tx, 0, -3.4);
+    s.map = pane; s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.03; s.shadow.radius = 3;
+    s.shadow.autoUpdate = false; s.shadow.needsUpdate = true; // mostly static: refreshed a few times a second
+    sunSpots.push(s);
+  });
 
   // ---------- 3. set dressing, room 1 ----------
   // fairy lights + pine garland along the top of the walls
@@ -747,6 +784,13 @@ export function setupLook(E) {
     scene.add(ap);
   }
   L(new THREE.PointLight(0x5b8cff, 0, 3.5, 1.5), 'room2', 1.4).position.set(-3, 1.3, -11);
+  { const sm = E.worldBox(E.get('starmap_panel')), c = sm.getCenter(V());
+    const a = L(new THREE.RectAreaLight(0x8fb0ff, 0, sm.max.z - sm.min.z, sm.max.y - sm.min.y), 'room2', 1.6);
+    a.position.set(sm.max.x + 0.05, c.y, c.z); a.lookAt(c.x + 3, c.y - 0.6, c.z);
+    const cb = E.worldBox(E.get('console_base')), cc = cb.getCenter(V());
+    const lamp = L(new THREE.SpotLight(0xffd9a8, 0, 3, 0.55, 0.6, 1.5), 'room2', 3.2);
+    lamp.position.set(cc.x + 0.25, 2.1, cc.z); lamp.target.position.set(cc.x, cb.max.y, cc.z);
+    lamp.castShadow = true; lamp.shadow.mapSize.set(512, 512); lamp.shadow.bias = -0.0008; lamp.shadow.radius = 4; }
   L(new THREE.PointLight(0x9fb4ff, 0, 4, 1.5), 'room2', 0.8).position.set(-5.3, 1.7, -11);
 
   // ---------- 6. Times Square set (indoors on the ground floor: painted walls + ceiling) ----------
@@ -777,9 +821,9 @@ export function setupLook(E) {
     lamp.add(mesh(new THREE.SphereGeometry(0.2, 20, 14), std({ color: 0xF8D8CC, emissive: 0xF6A593, emissiveIntensity: 0.6, roughness: 0.9 }), 0, 2.55, 0));
     
     add(lamp);
-    L(new THREE.PointLight(0xffd2b0, 0, 7, 1.5), 'exit', 2.5).position.set(x, 2.5, z);
+    L(new THREE.PointLight(0xffcf9f, 0, 6, 1.6), 'exit', 3.4).position.set(x, 2.45, z);
   });
-  { const a2 = L(new THREE.RectAreaLight(0xfff4e6, 0, 5.2, 5.2), 'exit', 1.8); a2.position.set(3.1, 3.97, -11.1); a2.lookAt(3.1, 0, -11.1); }
+  { const a2 = L(new THREE.RectAreaLight(0xf2f5ff, 0, 5.2, 5.2), 'exit', 1.5); a2.position.set(3.1, 3.97, -11.1); a2.lookAt(3.1, 0, -11.1); }
   L(new THREE.HemisphereLight(0xdfe8f5, 0xd8cfc0, 0), 'exit', 0.45);
   swag(V(0.4, 0, -8.4), V(5.8, 0, -8.4), 3.4, 0.35, 1.8);
   swag(V(0.4, 0, -13.8), V(5.8, 0, -13.8), 3.4, 0.35, 1.8);
@@ -808,6 +852,33 @@ export function setupLook(E) {
   { const bd = canvasTex(1536, 1024, (g, w, h) => timesSquare(g, w, h, { seed: 9 })).tex;
     const p = mesh(new THREE.PlaneGeometry(6, 4), new THREE.MeshBasicMaterial({ map: bd, fog: false }), 0, 1.7, 1.8); p.rotation.y = Math.PI; scene.add(p); }
 
+  // felt fibres on the characters and other soft-toy pieces built from primitives
+  { const fiber = SFfelt(); scene.traverse((m) => {
+      const mt = m.isMesh && m.material;
+      if (mt && mt.sheen > 0 && !mt.normalMap && m.geometry.attributes.uv) { mt.normalMap = fiber; mt.normalScale = new THREE.Vector2(0.45, 0.45); mt.needsUpdate = true; }
+    }); }
+
+  // ---------- indirect light: capture each room as it really looks, use it for ambient + reflections ----------
+  const envs = {}, levelsFor = { room1: { room1: 1, room2: 1, exit: 0.3 }, room2: { room1: 0.04, room2: 1, exit: 0 }, exit: { room1: 0.35, room2: 1, exit: 1 } };
+  { const cubeRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
+    const cubeCam = new THREE.CubeCamera(0.05, 60, cubeRT); scene.add(cubeCam);
+    const centre = (n, fallback) => { const o = E.named[n]; return o ? E.worldCenter(o).setY(1.5) : fallback; };
+    const spots = { room1: centre('room1_floor', V(0, 1.5, -4)), room2: centre('room2_floor', V(-3, 1.5, -11)), exit: centre('exit_floor', V(3, 1.5, -11)) };
+    const saved = scene.environment, hemiI = hemi.intensity;
+    for (const z of ['room1', 'room2', 'exit']) {
+      for (const k of Object.keys(groups)) for (const l of groups[k]) l.intensity = l.userData.base * levelsFor[z][k];
+      hemi.intensity = z === 'room2' ? 0.01 : 0.16;
+      cubeCam.position.copy(spots[z]); cubeCam.update(renderer, scene);
+      envs[z] = pmrem.fromCubemap(cubeRT.texture).texture;
+    }
+    scene.remove(cubeCam); cubeRT.dispose(); hemi.intensity = hemiI;
+    scene.environment = envs.room1 || saved;
+  }
+  const ENV_I = { room1: 0.5, room2: 1.2, exit: 0.5 };
+  const FOG = { room1: [0xefe4d4, 0.012], room2: [0x0a1030, 0.05], exit: [0xd6dfeb, 0.026] };
+  const fogC = new THREE.Color();
+  let sunT = 0;
+
   // ---------- per-frame ----------
   const level = { room1: 1, room2: 1, exit: 0.3 };
   let tw = 0, t = 0;
@@ -820,7 +891,7 @@ export function setupLook(E) {
         level[k] += (target[k] - level[k]) * Math.min(1, dt * 3);
         for (const l of groups[k]) l.intensity = l.userData.base * level[k];
       }
-      hemi.intensity = 0.8 * Math.max(level.room1, level.exit * 0.8) + 0.02;
+      hemi.intensity = 0.16 * Math.max(level.room1, level.exit * 1.2) + 0.01;
       birds.forEach((q) => {
         const k = t * 0.35 + q.phase;
         q.b.position.set(q.base.x + Math.sin(k) * 0.15, q.base.y + Math.sin(k * 2.1) * 0.05, q.base.z + Math.cos(k) * 0.1);
@@ -846,8 +917,14 @@ export function setupLook(E) {
         p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t + i) * dt * 0.08);
       }
       p.needsUpdate = true;
-      // the lost-in-fog sky room
-      scene.fog.density += ((zone === 'room2' ? 0.05 : 0) - scene.fog.density) * Math.min(1, dt * 2);
+      // each room's own light and air: captured environment, haze colour and density
+      if (envs[zone] && scene.environment !== envs[zone]) scene.environment = envs[zone];
+      scene.environmentIntensity += (ENV_I[zone] - scene.environmentIntensity) * Math.min(1, dt * 3);
+      const [fc, fd] = FOG[zone];
+      scene.fog.color.lerp(fogC.set(fc), Math.min(1, dt * 2));
+      scene.fog.density += (fd - scene.fog.density) * Math.min(1, dt * 2);
+      // window sun shadows are refreshed a few times a second (enough for Sam walking through)
+      sunT += dt; if (sunT > 0.25 && zone === 'room1') { sunT = 0; sunSpots.forEach((s) => { s.shadow.needsUpdate = true; }); }
     },
   };
 }

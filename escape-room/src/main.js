@@ -6,6 +6,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { setupLook } from './look.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UI } from './ui.js';
@@ -45,9 +47,51 @@ phoneCam.layers.enable(3);
 const selfieCam = new THREE.PerspectiveCamera(60, SCREEN_ASPECT, 0.05, 200);
 selfieCam.layers.enable(2);
 scene.add(selfieCam);
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.25, 0.6, 1.0);
+// ambient occlusion: soft contact shadows where things meet
+const gtao = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight, undefined,
+  { radius: 0.4, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 10 },
+  { lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, samples: 8 });
+gtao.blendIntensity = 0.9;
+// particles, sprites and see-through things don't belong in the occlusion depth pass
+{ const ro = gtao.renderOverride.bind(gtao);
+  gtao.renderOverride = (...a) => {
+    const hid = [];
+    scene.traverse((o) => { if (o.visible && (o.isPoints || o.isSprite || o.isLine || (o.isMesh && o.material && (o.material.transparent || o.material.isMeshBasicMaterial)))) { o.visible = false; hid.push(o); } });
+    ro(...a); hid.forEach((o) => { o.visible = true; });
+  }; }
+composer.addPass(gtao);
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.25, 0.5, 1.25);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
+// camera finish: gentle contrast curve, warm highlights / cool shadows, vignette, fine grain
+const finish = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vignette: { value: 0.32 }, grain: { value: 0.022 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float time, vignette, grain; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.16);
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c += vec3(0.014, 0.005, -0.012) * smoothstep(0.55, 1.0, l) + vec3(-0.01, 0.0, 0.014) * (1.0 - smoothstep(0.0, 0.4, l));
+      vec2 d = vUv - 0.5; c *= 1.0 - vignette * dot(d, d) * 1.7;
+      c += (hash(gl_FragCoord.xy + fract(time) * 97.0) - 0.5) * grain;
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`,
+});
+composer.addPass(finish);
+
+// quality: ?q=low / ?q=high, otherwise measured for a few seconds after you start and lowered if slow
+const Q = new URLSearchParams(location.search).get('q');
+const quality = { level: Q === 'low' ? 0 : 2, auto: !Q, frames: 0, time: 0 };
+const setQuality = (lv) => {
+  quality.level = lv;
+  gtao.enabled = lv >= 2;
+  const pr = lv >= 1 ? Math.min(window.devicePixelRatio, 2) : 1;
+  renderer.setPixelRatio(pr); composer.setPixelRatio(pr);
+  renderer.setSize(window.innerWidth, window.innerHeight); composer.setSize(window.innerWidth, window.innerHeight);
+};
+if (quality.level === 0) setQuality(0);
 
 const controls = new PointerLockControls(camera, renderer.domElement);
 const ui = new UI();
@@ -96,7 +140,7 @@ E.syncPhoneCam = () => { phoneCam.position.copy(camera.position); phoneCam.quate
 E.shotCam = () => (E.selfie ? selfieCam : phoneCam);
 E.setZoom = (z) => { phoneCam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(PHONE_FOV / 2)) / z)); phoneCam.updateProjectionMatrix(); };
 // Night Sight brightens only what the phone sees, not your own eyes
-E.feedExposure = () => (E.night ? (E.zone() === 'room2' ? 3.5 : 1.1) : 0.92);
+E.feedExposure = () => (E.night ? (E.zone() === 'room2' ? 3.5 : 1.1) : 0.88);
 E.removeClickable = (obj) => { E.clickables.delete(obj); E.partsOf(obj).forEach((p) => E.clickables.delete(p)); };
 E.setCollider = (name, on) => { const c = E.colliders.find((c) => c.name === name); if (c) c.enabled = on; };
 E.zone = () => {
@@ -147,7 +191,7 @@ E.snapshot = ({ w = 960, filter = '' } = {}) => {
   cam.aspect = Ac; cam.updateProjectionMatrix();
   const ex = renderer.toneMappingExposure, bs = bloom.strength;
   renderer.toneMappingExposure = E.feedExposure(); bloom.strength = E.night ? 0.15 : 0.25;
-  renderPass.camera = cam; composer.render(); renderPass.camera = camera;
+  renderPass.camera = cam; gtao.camera = cam; composer.render(); renderPass.camera = camera; gtao.camera = camera;
   renderer.toneMappingExposure = ex; bloom.strength = bs;
   cam.fov = fov0; cam.aspect = a0; cam.updateProjectionMatrix();
   const h = Math.round(w / As);
@@ -283,14 +327,23 @@ E.interact = () => { if (hovered) hovered.userData.onClick?.(hovered); };
 // ---------- lighting by zone (room 2 is dark) ----------
 function updateLighting(dt) {
   E.look?.update(dt, E.zone());
-  renderer.toneMappingExposure = 0.92;
+  renderer.toneMappingExposure = 0.88;
   bloom.strength = 0.25;
 }
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
+  finish.uniforms.time.value += raw;
+  if (quality.auto && ui.started && controls.isLocked && quality.frames < 240) {
+    quality.frames++; if (quality.frames > 40) quality.time += raw;
+    if (quality.frames === 240) {
+      const fps = 200 / quality.time;
+      if (fps < 24) setQuality(0); else if (fps < 42) setQuality(1);
+      console.info('[quality]', fps.toFixed(1), 'fps → level', quality.level);
+    }
+  }
   move(dt);
   updateLighting(dt);
   E.game?.update(dt);
