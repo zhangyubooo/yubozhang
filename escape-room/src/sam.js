@@ -81,21 +81,63 @@ export class Character {
       petal.rotation.set(Math.PI - 0.5, a, 0); petal.scale.z = 0.35; this.torso.add(petal);
     }
 
-    // ---- arms: sleeve, cream cuff, mitten with thumb
+    // ---- arms: puffed shoulder, tapered upper sleeve, elbow joint, forearm with a turned-back cuff, shaped hand.
+    // arms[i] = shoulder (swing), elbows[i] = elbow (bend), hands[i] = wrist (things held go here)
+    const lathe = (pts, seg = 22) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+    const cuffM = isSanta ? felt(0xF4F9F7) : cream;
+    const mit = isSanta ? felt(0x110E1E) : L.human ? skin : hatF;
+    const seamM = isSanta ? felt(0x2E2F45) : L.human ? skin : trim;
+    this.elbows = []; this.hands = [];
     this.arms = [-1, 1].map((s) => {
       const p = new THREE.Group(); p.position.set((bodyR + 0.02) * s, 0.36, 0);
-      p.add(m(new THREE.CapsuleGeometry(0.05, 0.19, 8, 16), body, 0, -0.12, 0));
-      const cuff = m(new THREE.TorusGeometry(0.05, 0.018, 8, 20), isSanta ? felt(0xF4F9F7) : cream, 0, -0.235, 0); cuff.rotation.x = Math.PI / 2; p.add(cuff);
-      const mit = isSanta ? felt(0x110E1E) : L.human ? skin : hatF;
-      const hand = m(new THREE.SphereGeometry(1, 16, 12), mit, 0, -0.29, 0); hand.scale.set(0.055, 0.065, 0.045); p.add(hand);
-      p.add(m(new THREE.SphereGeometry(0.022, 10, 8), mit, -0.03 * s * -1, -0.27, 0.035));
+      // shoulder: a soft puffed cap where the sleeve is set in, with a stitched seam ring
+      const cap = m(new THREE.SphereGeometry(0.058, 20, 14), body, 0, -0.012, 0); cap.scale.set(1, 0.92, 1); p.add(cap);
+      const seam = m(new THREE.TorusGeometry(0.052, 0.0035, 6, 28), trim, 0, -0.03, 0); seam.rotation.x = Math.PI / 2; p.add(seam);
+      // upper sleeve: slightly full, tapering to the elbow, with a soft crease
+      p.add(m(lathe([[0.0465, -0.118], [0.0475, -0.1], [0.051, -0.07], [0.0545, -0.04], [0.0548, -0.02], [0.052, 0]]), body));
+      const crease = m(new THREE.TorusGeometry(0.0505, 0.0022, 5, 26, Math.PI * 1.2), trim, 0, -0.072, 0); crease.rotation.set(Math.PI / 2, 0, s > 0 ? Math.PI * 0.9 : -Math.PI * 0.1); p.add(crease);
+      // elbow joint
+      const el = new THREE.Group(); el.position.y = -0.115; p.add(el);
+      el.add(m(new THREE.SphereGeometry(0.0468, 18, 12), body));
+      // soft felt wrinkles on the inside of the elbow
+      [[-0.012, 0.9], [0.008, 0.75]].forEach(([y, a]) => { const w = m(new THREE.TorusGeometry(0.046, 0.0032, 5, 20, a), trim, 0, y, 0); w.rotation.set(Math.PI / 2, 0, Math.PI / 2 - a / 2); el.add(w); });
+      // forearm sleeve, narrowing toward the wrist
+      el.add(m(lathe([[0.0418, -0.085], [0.0425, -0.06], [0.0448, -0.03], [0.0465, 0]]), body));
+      // turned-back cuff: a thick rolled band with rims (Santa's is fur-fluffy)
+      if (isSanta) {
+        const fur = m(new THREE.TorusGeometry(0.05, 0.021, 12, 28), cuffM, 0, -0.088, 0); fur.rotation.x = Math.PI / 2; el.add(fur);
+      } else {
+        el.add(m(lathe([[0.0495, -0.106], [0.0515, -0.096], [0.052, -0.08], [0.0498, -0.071]], 24), cuffM));
+        [-0.105, -0.072].forEach((y) => { const r = m(new THREE.TorusGeometry(0.0505, 0.0052, 8, 28), cuffM, 0, y, 0); r.rotation.x = Math.PI / 2; el.add(r); });
+      }
+      // wrist + hand (palm faces the body: thin across x, wide front-to-back)
+      const h = new THREE.Group(); h.position.y = -0.102; el.add(h);
+      h.add(m(new THREE.CylinderGeometry(0.03, 0.033, 0.03, 16), mit, 0, 0, 0));
+      if (L.human) {
+        const palm = m(new THREE.SphereGeometry(1, 18, 14), mit, 0, -0.045, 0); palm.scale.set(0.022, 0.044, 0.04); h.add(palm);
+        [-0.021, -0.007, 0.007, 0.021].forEach((z, k) => {
+          const len = [0.026, 0.032, 0.03, 0.022][k];
+          const f = new THREE.Group(); f.position.set(0, -0.08, z); f.rotation.set(0, 0, -s * 0.35); h.add(f);
+          f.add(m(new THREE.CapsuleGeometry(0.0085, len, 4, 10), mit, 0, -len / 2, 0));
+        });
+        const th = new THREE.Group(); th.position.set(-s * 0.012, -0.03, 0.03); th.rotation.set(0.7, 0, -s * 0.45); h.add(th);
+        th.add(m(new THREE.CapsuleGeometry(0.0105, 0.026, 4, 10), mit, 0, -0.016, 0));
+      } else {
+        // felt mitten: flattened, rounded at the tip, a separate thumb and a stitched seam around the edge
+        const mt = m(new THREE.SphereGeometry(1, 20, 16), mit, 0, -0.052, 0); mt.scale.set(0.031, 0.058, 0.045); h.add(mt);
+        const edge = m(new THREE.TorusGeometry(1, 0.08, 6, 30), seamM, 0, -0.052, 0); edge.scale.set(0.045, 0.058, 0.045); edge.rotation.y = Math.PI / 2; h.add(edge);
+        const th = new THREE.Group(); th.position.set(-s * 0.012, -0.032, 0.034); th.rotation.set(0.75, 0, -s * 0.5); h.add(th);
+        th.add(m(new THREE.CapsuleGeometry(0.0145, 0.022, 6, 12), mit, 0, -0.015, 0));
+        const band = m(new THREE.TorusGeometry(0.035, 0.006, 6, 22), seamM, 0, -0.008, 0); band.rotation.x = Math.PI / 2; h.add(band);
+      }
+      this.elbows.push(el); this.hands.push(h);
       this.torso.add(p); return p;
     });
     // the visitor holds their phone out for selfies (back of the phone faces the front camera)
     if (L.human) {
       const ph = makePhone({ lockMat: new THREE.MeshBasicMaterial({ color: 0x223 }), feedMat: new THREE.MeshBasicMaterial() }).group;
-      ph.scale.setScalar(1 / L.scale); ph.position.set(0, -0.33, 0.01); ph.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
-      this.arms[0].add(ph); this.heldPhone = ph;
+      ph.scale.setScalar(1 / L.scale); ph.position.set(-0.015, -0.07, 0.01); ph.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+      this.hands[0].add(ph); this.heldPhone = ph;
     }
 
     // ---- head
@@ -178,7 +220,8 @@ export class Character {
   update(dt, cam) {
     this.t += dt;
     const t = this.t, r = this.root.position;
-    let legSwing = 0, armL = 0, armR = 0, armLz = 0, armRz = 0, bob = 0, headPitch = 0, headYaw = 0;
+    let legSwing = 0, armL = 0, armR = 0, armLz = 0.2, armRz = -0.2, bob = 0, headPitch = 0, headYaw = 0; // arms rest a little away from the tunic
+    let elL = -0.14, elR = -0.14; // relaxed: a slight natural bend
     if (this.mode === 'walk' && this.path?.length) {
       const target = this.path[0];
       const dx = target.x - r.x, dz = target.z - r.z, d = Math.hypot(dx, dz);
@@ -188,31 +231,35 @@ export class Character {
         r.x += (dx / d) * step; r.z += (dz / d) * step;
         this._turn(Math.atan2(dx, dz), dt, 10);
         legSwing = Math.sin(t * 9 * this.speed) * 0.55; armL = -legSwing * 0.8; armR = legSwing * 0.8;
+        elL = -0.3 - Math.max(0, -armL) * 0.6; elR = -0.3 - Math.max(0, -armR) * 0.6; // forearm lifts on the forward swing
         bob = Math.abs(Math.sin(t * 9 * this.speed)) * 0.035;
       }
     } else if (this.mode === 'work') {
       this._turn(this.workYaw, dt);
-      armL = -1.1 + Math.sin(t * 6) * 0.25; armR = -1.1 + Math.sin(t * 6 + 1.6) * 0.25;
+      armL = -0.65 + Math.sin(t * 6) * 0.18; armR = -0.65 + Math.sin(t * 6 + 1.6) * 0.18;
+      elL = -0.95 + Math.sin(t * 6 + 0.8) * 0.25; elR = -0.95 + Math.sin(t * 6 + 2.4) * 0.25;
       headPitch = 0.35; bob = Math.abs(Math.sin(t * 3)) * 0.01;
     } else if (this.mode === 'cheer') {
       if (cam) this._turn(Math.atan2(cam.position.x - r.x, cam.position.z - r.z), dt, 3);
       const hop = Math.max(0, Math.sin(t * 5)); bob = hop * 0.12;
       armLz = 2.4 + Math.sin(t * 10) * 0.25; armRz = -2.4 - Math.sin(t * 10) * 0.25;
+      elL = elR = -0.35 - Math.sin(t * 10) * 0.15;
     } else if (cam) { // idle: face the player and look at them
       const dx = cam.position.x - r.x, dz = cam.position.z - r.z;
       this._turn(Math.atan2(dx, dz), dt, 3);
       headPitch = -Math.atan2(cam.position.y - 1.0 * this.look.scale, Math.hypot(dx, dz)) * 0.6;
       bob = Math.sin(t * 2) * 0.006;
     }
-    if (this.present.visible) { armL = -1.25; armR = -1.25; armLz = 0.25; armRz = -0.25; }
-    if (this.selfieHold) { armR = -1.95; armRz = -0.32; }
+    if (this.present.visible) { armL = -0.8; armR = -0.8; armLz = 0.3; armRz = -0.3; elL = elR = -0.85; }
+    if (this.selfieHold) { armR = -1.95; armRz = -0.32; elR = -0.12; }
     if (this.talkLeft > 0) {
       this.talkLeft -= dt;
-      if (!this.present.visible && this.mode !== 'cheer' && this.mode !== 'walk') { armR = -0.7 + Math.sin(t * 3.2) * 0.25; armRz = -0.35 + Math.sin(t * 2.1) * 0.15; }
+      if (!this.present.visible && this.mode !== 'cheer' && this.mode !== 'walk') { armR = -0.45 + Math.sin(t * 3.2) * 0.2; armRz = -0.3 + Math.sin(t * 2.1) * 0.12; elR = -1.05 + Math.sin(t * 3.2 + 0.7) * 0.3; }
       headYaw = Math.sin(t * 1.7) * 0.1; headPitch += Math.sin(t * 3.4) * 0.05;
     }
     this.legs[0].rotation.x = legSwing; this.legs[1].rotation.x = -legSwing;
     this.arms[0].rotation.set(armR, 0, armRz); this.arms[1].rotation.set(armL, 0, armLz);
+    this.elbows[0].rotation.x = elR; this.elbows[1].rotation.x = elL;
     this.rig.position.y = bob;
     this.head.rotation.set(headPitch, headYaw, 0);
     this.torso.rotation.z = Math.sin(t * 1.3) * 0.02;
@@ -238,9 +285,9 @@ export function renderSamFrames(renderer) {
   box.add(m(new THREE.BoxGeometry(0.54, 0.06, 0.44), new THREE.MeshStandardMaterial({ color: 0xE46A62, roughness: 0.45 }), 0, 0.78, 0));
   const sam = new Character(LOOKS.sam); scene.add(sam.root);
   const torch = m(new THREE.CylinderGeometry(0.025, 0.035, 0.16, 12), new THREE.MeshStandardMaterial({ color: 0x2E2F45 }), 0, -0.32, 0.05);
-  torch.rotation.x = Math.PI / 2; sam.arms[0].add(torch);
+  torch.rotation.x = Math.PI / 2; torch.position.set(0, -0.1, 0.05); sam.hands[0].add(torch);
   const beam = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.5, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xb388ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
-  beam.rotation.x = -Math.PI / 2; beam.position.set(0, -0.32, 0.33); sam.arms[0].add(beam);
+  beam.rotation.x = -Math.PI / 2; beam.position.set(0, -0.1, 0.33); sam.hands[0].add(beam);
   const cam = new THREE.PerspectiveCamera(32, IW / IH, 0.1, 20); cam.position.set(0.42, 0.85, 4.8); cam.lookAt(0.42, 0.6, 0);
   const poses = [
     { x: -0.3, yaw: 0.25, arm: -0.9, lean: 0, beam: false },
@@ -253,6 +300,7 @@ export function renderSamFrames(renderer) {
     sam.placeAt(new THREE.Vector3(p.x, 0, 0.1), p.yaw);
     sam.update(0, null);
     sam.arms[0].rotation.set(p.arm, 0, 0); sam.arms[1].rotation.set(p.walk ? 0.4 : 0, 0, 0.1);
+    sam.elbows[0].rotation.x = 0; sam.elbows[1].rotation.x = p.walk ? -0.35 : -0.15;
     sam.legs[0].rotation.x = p.walk || 0; sam.legs[1].rotation.x = -(p.walk || 0);
     sam.torso.rotation.x = p.lean; sam.head.rotation.x = p.lean * 0.6;
     beam.visible = p.beam;
