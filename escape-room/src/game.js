@@ -316,7 +316,7 @@ export class Game {
   talkToSam() {
     const LINES = {
       1: ['Over here! Right-click to raise your Pixel and take my photo.'],
-      2: ["Busy, busy! These presents won't wrap themselves.", 'That orange one up on the line? Rare. Very rare.'],
+      2: ["Busy, busy! These presents won't wrap themselves.", 'That navy one with the silver stars, up on the line? Rare. Very rare.'],
       3: ["I'm sure I'm forgetting something… what was it?", "I've been rushing around all day — bits of me are probably all over the workshop."],
       4: ['Letters, letters, so many letters…', 'Santa always hides his schedule somewhere clever.'],
       5: ['Did you work it out? Put it on the big calendar!'],
@@ -482,7 +482,7 @@ export class Game {
   // ================= steps =================
   samPhotographed() {
     this.progress();
-    this.samSay("Nice shot! Okay, back to wrapping — psst, see that orange present up on the line? That one's special.", 5000);
+    this.samSay("Nice shot! Okay, back to wrapping — psst, see that navy present with the silver stars up on the line? That one's special.", 5000);
     this.samWorkYaw = Math.atan2(0.65, 0.4);
     setTimeout(() => {
       this.samChar.holdPresent(false);

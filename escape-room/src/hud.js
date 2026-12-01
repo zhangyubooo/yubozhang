@@ -16,25 +16,24 @@ function lockScreen() {
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const draw = () => {
     const g = c.getContext('2d');
-    const bg = g.createLinearGradient(0, 0, w * 0.4, h);
-    bg.addColorStop(0, '#E9F3F0'); bg.addColorStop(0.55, '#F5F2EB'); bg.addColorStop(1, '#F6C9B8');
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    // soft paper shapes
-    [[0.15, 0.62, 210, 'rgba(140,145,120,.22)'], [0.95, 0.78, 260, 'rgba(246,165,147,.35)'], [0.8, 0.2, 150, 'rgba(255,255,255,.55)']].forEach(([x, y, r, col]) => {
-      g.fillStyle = col; g.beginPath(); g.arc(x * w, y * h, r, 0, 7); g.fill();
-    });
+    // wallpaper: the kit's pastel-red plaid
+    g.fillStyle = '#FB877E'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#FFA2A3'; g.globalAlpha = 0.55;
+    const t = w / 1.5, bands = [[0, 0.2], [0.52, 0.06], [0.66, 0.06]];
+    for (let k = 0; k * t < Math.max(w, h); k++) for (const [o, s] of bands) { g.fillRect(k * t + o * t, 0, s * t, h); g.fillRect(0, k * t + o * t, w, s * t); }
+    g.globalAlpha = 1;
     const now = new Date();
-    g.fillStyle = '#2b3a33'; g.textAlign = 'center';
+    g.fillStyle = '#F4F9F7'; g.textAlign = 'center';
     g.font = '500 150px "Google Sans", Roboto, system-ui, sans-serif';
     g.fillText(String(now.getHours()).padStart(2, '0'), w / 2, h * 0.2);
     g.fillText(String(now.getMinutes()).padStart(2, '0'), w / 2, h * 0.2 + 140);
-    g.font = '500 30px "Google Sans", Roboto, system-ui, sans-serif'; g.fillStyle = '#4a5a52';
+    g.font = '500 30px "Google Sans", Roboto, system-ui, sans-serif'; g.fillStyle = '#F4F9F7';
     g.fillText('Thu, Dec 24  ·  ❄ -2°', w / 2, h * 0.2 + 205);
     // hint pill
-    g.fillStyle = 'rgba(255,255,255,.82)'; g.beginPath(); g.roundRect(w / 2 - 190, h - 190, 380, 74, 37); g.fill();
-    g.fillStyle = '#2b3a33'; g.font = '500 28px "Google Sans", Roboto, system-ui, sans-serif';
+    g.fillStyle = 'rgba(244,249,247,.92)'; g.beginPath(); g.roundRect(w / 2 - 190, h - 190, 380, 74, 37); g.fill();
+    g.fillStyle = '#110E1E'; g.font = '500 28px "Google Sans", Roboto, system-ui, sans-serif';
     g.fillText('Right-click  ·  Camera', w / 2, h - 142);
-    g.fillStyle = 'rgba(43,58,51,.45)'; g.beginPath(); g.roundRect(w / 2 - 70, h - 46, 140, 8, 4); g.fill();
+    g.fillStyle = 'rgba(244,249,247,.7)'; g.beginPath(); g.roundRect(w / 2 - 70, h - 46, 140, 8, 4); g.fill();
     tex.needsUpdate = true;
   };
   draw();

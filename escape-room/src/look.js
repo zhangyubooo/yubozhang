@@ -12,10 +12,27 @@ function mulberry32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t 
 const rnd = mulberry32(12);
 const R = (a, b) => a + (b - a) * rnd();
 const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
-const GOOGLE = ['#ea4335', '#fbbc04', '#34a853', '#4285f4'];
+const GOOGLE = ['#FB877E', '#FFA2A3', '#63A177', '#202132'];
 // soft Pixel palette (from the team's research deck): cream, mint, coral, olive/sage
-const PAL = { cream: '#F5F2EB', mint: '#E9F3F0', coral: '#F6A593', coralDeep: '#E8826E', sage: '#8C9178', sageDeep: '#6F7A5E', blush: '#F8D8CC', oak: '#D8C2A0' };
-const SOFT = [PAL.coral, PAL.coralDeep, PAL.cream, '#E7C77A', PAL.sage, PAL.blush];
+// Colour kit: Pastel Red, Soft Green, Obsidian Navy, Pixel Snow White (+ each one's plaid stripe colour)
+export const KIT = {
+  red: '#FB877E', redStripe: '#FFA2A3', green: '#63A177', greenStripe: '#6CB18F',
+  navy: '#110E1E', navyStripe: '#202132', snow: '#F4F9F7',
+};
+// working tones derived from the kit (tints/shades for depth on large surfaces)
+const PAL = { cream: KIT.snow, mint: '#E8F1EC', coral: KIT.red, coralDeep: '#E46A62', sage: KIT.green, sageDeep: '#4C8A61', blush: '#FFC9C6', oak: '#E4DCCD', navy: KIT.navy };
+const SOFT = [KIT.red, PAL.coralDeep, KIT.snow, KIT.redStripe, KIT.green, PAL.blush];
+// the kit's plaid: stripe colour laid over the base at 55–60 %, a wide band and a narrow band each way
+export function plaid(g, w, h, base, stripe, alpha = 0.55, tiles = 1) {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  g.fillStyle = stripe; g.globalAlpha = alpha;
+  const t = w / tiles, bands = [[0.0, 0.2], [0.52, 0.06], [0.66, 0.06]];
+  for (let k = 0; k < tiles; k++) for (const [o, s] of bands) { g.fillRect(k * t + o * t, 0, s * t, h); }
+  const th = h / tiles;
+  for (let k = 0; k < tiles; k++) for (const [o, s] of bands) { g.fillRect(0, k * th + o * th, w, s * th); }
+  g.globalAlpha = 1;
+}
+const PLAID = { red: [KIT.red, KIT.redStripe, 0.55], green: [KIT.green, KIT.greenStripe, 0.6], navy: [KIT.navy, KIT.navyStripe, 0.55], snow: [KIT.snow, '#E3ECE8', 0.6] };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 function rep(tex) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; return tex; }
@@ -77,11 +94,11 @@ function grain(g, w, h, { base, dark = 0.22, lines = 90 }) {
 // pastel Times Square: tall towers covered in soft glowing screens, snow, taxis
 function timesSquare(g, w, h, { street = true, tower = true, seed = 1 } = {}) {
   const r = mulberry32(seed); const RR = (a, b) => a + (b - a) * r(); const pk = (arr) => arr[Math.floor(r() * arr.length)];
-  const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#C9D7E8'); sky.addColorStop(0.7, '#F3E3D6'); sky.addColorStop(1, '#F7EFE6');
+  const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#D9DBE6'); sky.addColorStop(0.7, '#F4F9F7'); sky.addColorStop(1, '#F4F9F7');
   g.fillStyle = sky; g.fillRect(0, 0, w, h);
   const ground = street ? h * 0.82 : h;
-  const facade = ['#EFE6D8', '#E8D9CC', '#DCE4DA', '#E9D3C7', '#D7DEE6', '#F1E9DC'];
-  const screen = [['#F6A593', '#F8D8CC'], ['#8C9178', '#DCE4DA'], ['#E7C77A', '#FFF1D0'], ['#9FB4D9', '#E6EEF8'], ['#E8826E', '#F6A593'], ['#B9A3D6', '#EDE6F6']];
+  const facade = ['#EEF3F0', '#E9EFEC', '#DCEBE2', '#F6D9D6', '#E3E4EC', '#EEF4F1'];
+  const screen = [['#FB877E', '#FFC9C6'], ['#63A177', '#DCEBE2'], ['#FFA2A3', '#FFE3E1'], ['#110E1E', '#202132'], ['#E46A62', '#FB877E'], ['#63A177', '#6CB18F']];
   const drawScreen = (x, y, sw, sh) => {
     const [a, b] = pk(screen); const gr = g.createLinearGradient(x, y, x + sw, y + sh); gr.addColorStop(0, a); gr.addColorStop(1, b);
     g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, sw, sh, Math.min(sw, sh) * 0.08); g.fill();
@@ -105,27 +122,27 @@ function timesSquare(g, w, h, { street = true, tower = true, seed = 1 } = {}) {
   }
   if (tower) { // the slim tower at the head of the square, stacked with screens, crystal ball on top
     const tw = w * 0.12, tx = w * 0.5 - tw / 2, top = h * 0.12;
-    g.fillStyle = '#E7E9EE'; g.fillRect(tx, top, tw, ground - top);
+    g.fillStyle = '#EEF1F3'; g.fillRect(tx, top, tw, ground - top);
     let yy = top + h * 0.06;
     while (yy < ground - h * 0.08) { const sh = RR(h * 0.06, h * 0.1); drawScreen(tx + 4, yy, tw - 8, sh); yy += sh + 6; }
-    g.fillStyle = '#9aa3b4'; g.fillRect(w * 0.5 - 2, top - h * 0.06, 4, h * 0.06);
+    g.fillStyle = '#9A9CB0'; g.fillRect(w * 0.5 - 2, top - h * 0.06, 4, h * 0.06);
     const ball = g.createRadialGradient(w * 0.5 - 6, top - h * 0.08, 2, w * 0.5, top - h * 0.07, h * 0.035);
-    ball.addColorStop(0, '#ffffff'); ball.addColorStop(1, '#BFD3E6'); g.fillStyle = ball; g.beginPath(); g.arc(w * 0.5, top - h * 0.07, h * 0.03, 0, 7); g.fill();
+    ball.addColorStop(0, '#ffffff'); ball.addColorStop(1, '#DCDDE8'); g.fillStyle = ball; g.beginPath(); g.arc(w * 0.5, top - h * 0.07, h * 0.03, 0, 7); g.fill();
   }
   if (street) {
-    g.fillStyle = '#D9DCE2'; g.fillRect(0, ground, w, h - ground);
-    g.fillStyle = '#FBF8F3'; g.fillRect(0, ground, w, (h - ground) * 0.25);
-    for (let k = 0; k < 7; k++) { const cx = RR(0, w), cy = ground + (h - ground) * RR(0.4, 0.75), tw2 = w * 0.06; g.fillStyle = '#F2C94C'; g.beginPath(); g.roundRect(cx, cy, tw2, tw2 * 0.38, 6); g.fill(); g.fillStyle = '#3c3c3c'; g.beginPath(); g.arc(cx + tw2 * 0.22, cy + tw2 * 0.38, tw2 * 0.08, 0, 7); g.arc(cx + tw2 * 0.78, cy + tw2 * 0.38, tw2 * 0.08, 0, 7); g.fill(); }
+    g.fillStyle = '#DDE3E6'; g.fillRect(0, ground, w, h - ground);
+    g.fillStyle = '#F4F9F7'; g.fillRect(0, ground, w, (h - ground) * 0.25);
+    for (let k = 0; k < 7; k++) { const cx = RR(0, w), cy = ground + (h - ground) * RR(0.4, 0.75), tw2 = w * 0.06; g.fillStyle = '#FB877E'; g.beginPath(); g.roundRect(cx, cy, tw2, tw2 * 0.38, 6); g.fill(); g.fillStyle = '#3c3c3c'; g.beginPath(); g.arc(cx + tw2 * 0.22, cy + tw2 * 0.38, tw2 * 0.08, 0, 7); g.arc(cx + tw2 * 0.78, cy + tw2 * 0.38, tw2 * 0.08, 0, 7); g.fill(); }
   }
   for (let i = 0; i < (w * h) / 2500; i++) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(RR(0, w), RR(0, h), RR(1, 3), 0, 7); g.fill(); }
 }
 // wall mural: towers that run off the top edge (the ceiling continues them), screens, storefronts at the bottom
 function tsqWall(g, w, h, seed) {
   const r = mulberry32(seed); const RR = (a, b) => a + (b - a) * r(); const pk = (arr) => arr[Math.floor(r() * arr.length)];
-  const facade = ['#EFE6D8', '#E8D9CC', '#DCE4DA', '#E9D3C7', '#D7DEE6', '#F1E9DC'];
-  const screen = [['#F6A593', '#F8D8CC'], ['#8C9178', '#DCE4DA'], ['#E7C77A', '#FFF1D0'], ['#9FB4D9', '#E6EEF8'], ['#E8826E', '#F6A593'], ['#B9A3D6', '#EDE6F6']];
+  const facade = ['#EEF3F0', '#E9EFEC', '#DCEBE2', '#F6D9D6', '#E3E4EC', '#EEF4F1'];
+  const screen = [['#FB877E', '#FFC9C6'], ['#63A177', '#DCEBE2'], ['#FFA2A3', '#FFE3E1'], ['#110E1E', '#202132'], ['#E46A62', '#FB877E'], ['#63A177', '#6CB18F']];
   const words = ['HAPPY HOLIDAYS', 'LET IT SNOW', 'JOY', 'MAKE A WISH', "SEASON'S GREETINGS", 'MERRY & BRIGHT'];
-  g.fillStyle = '#E9E2D6'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#E8EEEB'; g.fillRect(0, 0, w, h);
   let x = 0;
   while (x < w) {
     const bw = RR(w * 0.14, w * 0.26);
@@ -145,13 +162,13 @@ function tsqWall(g, w, h, seed) {
     }
     // storefront: warm glass, awning, snow on the ledge
     const sf = h * 0.82;
-    g.fillStyle = '#6F7A5E'; g.fillRect(x, sf - 8, bw, 8);
+    g.fillStyle = '#4C8A61'; g.fillRect(x, sf - 8, bw, 8);
     g.fillStyle = 'rgba(255,255,255,.95)'; g.fillRect(x, sf - 12, bw, 5);
     const glass = g.createLinearGradient(0, sf, 0, h); glass.addColorStop(0, '#FFE7C8'); glass.addColorStop(1, '#F8D3B4');
     g.fillStyle = glass; g.fillRect(x + 8, sf, bw - 16, h - sf);
-    g.strokeStyle = 'rgba(111,122,94,.6)'; g.lineWidth = 6; for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x + 8 + (bw - 16) * k / 4, sf); g.lineTo(x + 8 + (bw - 16) * k / 4, h); g.stroke(); }
-    const aw = pk(['#F6A593', '#8C9178', '#E8826E']);
-    for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? aw : '#FBF8F2'; g.beginPath(); g.moveTo(x + (bw * k) / 8, sf); g.lineTo(x + (bw * (k + 1)) / 8, sf); g.lineTo(x + (bw * (k + 0.5)) / 8, sf + 26); g.fill(); }
+    g.strokeStyle = 'rgba(76,138,97,.6)'; g.lineWidth = 6; for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x + 8 + (bw - 16) * k / 4, sf); g.lineTo(x + 8 + (bw - 16) * k / 4, h); g.stroke(); }
+    const aw = pk(['#FB877E', '#63A177', '#E46A62']);
+    for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? aw : '#F4F9F7'; g.beginPath(); g.moveTo(x + (bw * k) / 8, sf); g.lineTo(x + (bw * (k + 1)) / 8, sf); g.lineTo(x + (bw * (k + 0.5)) / 8, sf + 26); g.fill(); }
     x += bw;
   }
 }
@@ -159,10 +176,10 @@ function tsqWall(g, w, h, seed) {
 function tsqCeiling(g, w, h, seed) {
   const r = mulberry32(seed); const RR = (a, b) => a + (b - a) * r(); const pk = (arr) => arr[Math.floor(r() * arr.length)];
   const cx = w / 2, cy = h / 2, inner = 0.2;
-  const sky = g.createRadialGradient(cx, cy, 10, cx, cy, w * 0.35); sky.addColorStop(0, '#F6EFE6'); sky.addColorStop(1, '#C9D7E8');
+  const sky = g.createRadialGradient(cx, cy, 10, cx, cy, w * 0.35); sky.addColorStop(0, '#F4F9F7'); sky.addColorStop(1, '#D9DBE6');
   g.fillStyle = sky; g.fillRect(0, 0, w, h);
-  const facade = ['#EFE6D8', '#E8D9CC', '#DCE4DA', '#E9D3C7', '#D7DEE6', '#F1E9DC'];
-  const screen = ['#F6A593', '#8C9178', '#E7C77A', '#9FB4D9', '#E8826E', '#B9A3D6'];
+  const facade = ['#EEF3F0', '#E9EFEC', '#DCEBE2', '#F6D9D6', '#E3E4EC', '#EEF4F1'];
+  const screen = ['#FB877E', '#63A177', '#FFA2A3', '#110E1E', '#E46A62', '#63A177'];
   const toC = (x, y, t) => [x + (cx - x) * t, y + (cy - y) * t];
   const quad = (p) => { g.beginPath(); g.moveTo(...p[0]); p.slice(1).forEach((q) => g.lineTo(...q)); g.closePath(); g.fill(); };
   const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -187,40 +204,41 @@ function tsqCeiling(g, w, h, seed) {
     }
   });
   // the crystal ball high above, and snow drifting down past the towers
-  const bl = g.createRadialGradient(cx - 10, cy - 10, 4, cx, cy, 48); bl.addColorStop(0, '#ffffff'); bl.addColorStop(1, '#BFD3E6');
+  const bl = g.createRadialGradient(cx - 10, cy - 10, 4, cx, cy, 48); bl.addColorStop(0, '#ffffff'); bl.addColorStop(1, '#DCDDE8');
   g.fillStyle = bl; g.beginPath(); g.arc(cx + w * 0.06, cy - h * 0.05, 40, 0, 7); g.fill();
   for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(RR(0, w), RR(0, h), RR(1.5, 4), 0, 7); g.fill(); }
 }
 const T = {};
 function buildTextures() {
   T.floor = rep(canvasTex(1024, 1024, (g, w, h) => { // pale terrazzo, 2 m tile repeat with 0.5 m joints
-    g.fillStyle = '#E3D9C8'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 9000; i++) { g.fillStyle = pick(['rgba(200,185,160,.5)', 'rgba(246,165,147,.45)', 'rgba(140,145,120,.4)', 'rgba(255,255,255,.6)']); const r = R(0.8, 3.2); g.beginPath(); g.arc(R(0, w), R(0, h), r, 0, 7); g.fill(); }
-    g.strokeStyle = 'rgba(160,145,120,.35)'; g.lineWidth = 2;
+    g.fillStyle = '#EAF0ED'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { g.fillStyle = pick(['rgba(190,200,196,.5)', 'rgba(251,135,126,.42)', 'rgba(99,161,119,.38)', 'rgba(17,14,30,.28)', 'rgba(255,255,255,.7)']); const r = R(0.8, 3.2); g.beginPath(); g.arc(R(0, w), R(0, h), r, 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(120,130,140,.32)'; g.lineWidth = 2;
     for (let k = 0; k <= 4; k++) { g.beginPath(); g.moveTo(k * w / 4, 0); g.lineTo(k * w / 4, h); g.moveTo(0, k * h / 4); g.lineTo(w, k * h / 4); g.stroke(); }
   }).tex);
-  T.ceil = rep(canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#F3EEE5'; g.fillRect(0, 0, w, h); for (let i = 0; i < 600; i++) { g.fillStyle = `rgba(200,190,170,${R(0.01, 0.03)})`; g.beginPath(); g.arc(R(0, w), R(0, h), R(4, 18), 0, 7); g.fill(); } }).tex);
-  T.lightWood = rep(canvasTex(512, 512, (g, w, h) => grain(g, w, h, { base: [38, 42, 76], dark: 0.08 })).tex);
-  T.walnut = rep(canvasTex(512, 512, (g, w, h) => grain(g, w, h, { base: [33, 40, 66], dark: 0.1 })).tex);
+  T.ceil = rep(canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#F2F7F5'; g.fillRect(0, 0, w, h); for (let i = 0; i < 600; i++) { g.fillStyle = `rgba(170,185,180,${R(0.01, 0.03)})`; g.beginPath(); g.arc(R(0, w), R(0, h), R(4, 18), 0, 7); g.fill(); } }).tex);
+  T.lightWood = rep(canvasTex(512, 512, (g, w, h) => grain(g, w, h, { base: [36, 26, 84], dark: 0.06 })).tex);
+  T.walnut = rep(canvasTex(512, 512, (g, w, h) => grain(g, w, h, { base: [240, 22, 15], dark: 0.12 })).tex); // navy lacquered wood
   T.siding = rep(canvasTex(512, 512, (g, w, h) => { // cream painted boards with snow on the edges
-    for (let r = 0; r < 10; r++) { g.fillStyle = `hsl(38, 30%, ${R(88, 92)}%)`; g.fillRect(0, r * h / 10, w, h / 10); g.fillStyle = 'rgba(120,100,70,.18)'; g.fillRect(0, r * h / 10, w, 3); }
+    for (let r = 0; r < 10; r++) { g.fillStyle = `hsl(155, 14%, ${R(92, 95)}%)`; g.fillRect(0, r * h / 10, w, h / 10); g.fillStyle = 'rgba(70,90,85,.16)'; g.fillRect(0, r * h / 10, w, 3); }
     g.fillStyle = 'rgba(255,255,255,.9)';
     for (let r = 0; r < 10; r++) for (let x = 0; x < w; x += 6) if (rnd() < 0.4) g.fillRect(x, r * (h / 10) + 3, R(3, 9), 2);
   }).tex);
   // wall (2 m wide × 4 m tall): cream lime plaster over a soft sage panel band
   T.wall = rep(canvasTex(512, 1024, (g, w, h) => {
     const px = h / 4, Y = (m) => h - m * px;
-    g.fillStyle = '#F1EBDF'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(205,190,165,${R(0.01, 0.025)})`; g.beginPath(); g.arc(R(0, w), R(0, Y(1.15)), R(3, 12), 0, 7); g.fill(); }
-    g.fillStyle = '#CFD8C6'; g.fillRect(0, Y(1.1), w, Y(0) - Y(1.1));
+    g.fillStyle = '#F2F7F4'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(170,190,182,${R(0.01, 0.025)})`; g.beginPath(); g.arc(R(0, w), R(0, Y(1.15)), R(3, 12), 0, 7); g.fill(); }
+    g.save(); g.beginPath(); g.rect(0, Y(1.1), w, Y(0) - Y(1.1)); g.clip();
+    g.translate(0, Y(1.1)); plaid(g, w, Y(0) - Y(1.1), ...PLAID.green, 2); g.restore();
     for (let x = 0; x < w; x += px * 0.5) {
-      g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.roundRect(x + 16, Y(0.95), px * 0.5 - 32, Y(0.22) - Y(0.95), 22); g.fill();
-      g.strokeStyle = 'rgba(111,122,94,.25)'; g.lineWidth = 3; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.10)'; g.beginPath(); g.roundRect(x + 16, Y(0.95), px * 0.5 - 32, Y(0.22) - Y(0.95), 22); g.fill();
+      g.strokeStyle = 'rgba(76,138,97,.25)'; g.lineWidth = 3; g.stroke();
     }
   }).tex);
   T.brick = rep(canvasTex(512, 512, (g, w, h) => { // now: warm plaster with a few coral tiles
-    g.fillStyle = '#EFE6D8'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(190,170,140,${R(0.01, 0.03)})`; g.beginPath(); g.arc(R(0, w), R(0, h), R(5, 22), 0, 7); g.fill(); }
+    g.fillStyle = '#EEF3F0'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(160,180,172,${R(0.01, 0.03)})`; g.beginPath(); g.arc(R(0, w), R(0, h), R(5, 22), 0, 7); g.fill(); }
     return;
     const bh = h / 14, bw = w / 4;
     for (let r = 0; r < 14; r++) for (let c = -1; c < 5; c++) {
@@ -231,29 +249,30 @@ function buildTextures() {
   }).tex);
   T.slate = rep(canvasTex(512, 512, (g, w, h) => {
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
-      g.fillStyle = `hsl(228, ${R(14, 22)}%, ${R(11, 16)}%)`; g.fillRect(c * 128 + 2, r * 128 + 2, 124, 124);
+      g.fillStyle = `hsl(248, ${R(24, 32)}%, ${R(9, 14)}%)`; g.fillRect(c * 128 + 2, r * 128 + 2, 124, 124);
     }
     for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(255,255,255,${R(0, 0.04)})`; g.fillRect(R(0, w), R(0, h), 2, 2); }
   }).tex);
   T.snow = rep(canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#eef3fb'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#F4F9F7'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(150,170,210,${R(0.03, 0.1)})`; g.beginPath(); g.arc(R(0, w), R(0, h), R(6, 30), 0, 7); g.fill(); }
   }).tex);
   T.rug = canvasTex(512, 512, (g, w, h) => {
-    const cols = [PAL.coral, PAL.cream, PAL.sage, PAL.cream, PAL.coralDeep, PAL.blush, PAL.cream];
-    cols.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - i * 34, 0, 7); g.fill(); });
+    g.fillStyle = KIT.snow; g.beginPath(); g.arc(w / 2, h / 2, w / 2, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 22, 0, 7); g.clip(); plaid(g, w, h, ...PLAID.red, 3); g.restore();
+    g.strokeStyle = KIT.snow; g.lineWidth = 6; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 34, 0, 7); g.stroke();
   }).tex;
   T.door = canvasTex(256, 470, (g, w, h) => {
-    planks(g, w, h, { rows: 1, base: [22, 40, 24], vary: 2 });
+    planks(g, w, h, { rows: 1, base: [140, 24, 50], vary: 2, gap: '#3d6e4d', grain: 0.08 });
     g.fillStyle = 'rgba(0,0,0,.25)';
     [[0.12, 0.06, 0.76, 0.38], [0.12, 0.5, 0.76, 0.42]].forEach(([x, y, ww, hh]) => { g.fillRect(x * w, y * h, ww * w, hh * h); });
     g.fillStyle = 'rgba(255,255,255,.08)';
     [[0.16, 0.08, 0.68, 0.34], [0.16, 0.52, 0.68, 0.38]].forEach(([x, y, ww, hh]) => { g.fillRect(x * w, y * h, ww * w, hh * h); });
   }).tex;
   T.barn = canvasTex(256, 512, (g, w, h) => {
-    g.fillStyle = '#9e2a22'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#FB877E'; g.fillRect(0, 0, w, h);
     for (let x = 0; x < w; x += w / 5) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, 0, 3, h); }
-    g.strokeStyle = '#f3ead8'; g.lineWidth = 16;
+    g.strokeStyle = KIT.snow; g.lineWidth = 16;
     g.strokeRect(8, 8, w - 16, h - 16); g.beginPath(); g.moveTo(8, h * 0.5); g.lineTo(w - 8, h * 0.5);
     g.moveTo(8, 8); g.lineTo(w - 8, h * 0.5); g.moveTo(w - 8, 8); g.lineTo(8, h * 0.5);
     g.moveTo(8, h * 0.5); g.lineTo(w - 8, h - 8); g.moveTo(w - 8, h * 0.5); g.lineTo(8, h - 8); g.stroke();
@@ -262,7 +281,7 @@ function buildTextures() {
   T.murals = [11, 23, 37, 41].map((sd) => canvasTex(2048, 1412, (g, w, h) => tsqWall(g, w, h, sd)).tex);
   T.muralCeil = canvasTex(2048, 2048, (g, w, h) => tsqCeiling(g, w, h, 5)).tex;
   T.street = rep(canvasTex(1024, 1024, (g, w, h) => { // snowy street with a crosswalk
-    g.fillStyle = '#CDD2DA'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#DDE3E6'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(255,255,255,${R(0.25, 0.7)})`; g.beginPath(); g.ellipse(R(0, w), R(0, h), R(10, 60), R(6, 30), R(0, 3), 0, 7); g.fill(); }
     g.fillStyle = 'rgba(255,255,255,.92)'; for (let k = 0; k < 8; k++) g.fillRect(k * w / 8 + 14, h * 0.38, w / 16, h * 0.24);
   }).tex);
@@ -277,22 +296,23 @@ function buildTextures() {
     g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
   }).tex;
   T.sign = canvasTex(512, 160, (g, w, h) => {
-    g.fillStyle = PAL.sage; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 70); g.fill();
-    g.fillStyle = PAL.cream; g.font = 'bold 66px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = KIT.navy; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 70); g.fill();
+    g.fillStyle = KIT.snow; g.font = 'bold 66px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('✦ SKY ROOM ✦', w / 2, h / 2 + 4);
   }).tex;
   T.wraps = [
-    [PAL.coral, PAL.cream, 'dots'], [PAL.sage, PAL.cream, 'stripes'], [PAL.cream, PAL.coralDeep, 'stripes'],
-    [PAL.mint, PAL.sage, 'flakes'], ['#E7C77A', PAL.cream, 'dots'], [PAL.blush, PAL.coralDeep, 'flakes'],
+    ['plaid', 'red'], [KIT.green, KIT.snow, 'dots'], ['plaid', 'green'], [KIT.snow, KIT.red, 'stripes'],
+    [KIT.snow, KIT.green, 'dots'], [KIT.red, KIT.snow, 'flakes'], // no navy here: navy is the rare one
   ].map(([bg, fg, kind]) => rep(canvasTex(256, 256, (g, w, h) => {
+    if (bg === 'plaid') { plaid(g, w, h, ...PLAID[fg], 2); return; }
     g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.strokeStyle = fg;
     if (kind === 'dots') for (let y = 16; y < h; y += 42) for (let x = (y / 42) % 2 ? 37 : 16; x < w; x += 42) { g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); }
     if (kind === 'stripes') { g.lineWidth = 14; for (let x = -h; x < w; x += 46) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + h, 0); g.stroke(); } }
     if (kind === 'flakes') { g.lineWidth = 3; for (let y = 24; y < h; y += 64) for (let x = (y / 64) % 2 ? 56 : 24; x < w; x += 64) for (let a = 0; a < 3; a++) { g.beginPath(); g.moveTo(x + Math.cos(a) * 14, y + Math.sin(a) * 14); g.lineTo(x - Math.cos(a) * 14, y - Math.sin(a) * 14); g.stroke(); } }
   }).tex));
   T.rare = rep(canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#ff7a00'; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(255,230,120,.65)';
+    plaid(g, w, h, ...PLAID.navy, 2);
+    g.fillStyle = 'rgba(232,238,245,.9)';
     for (let i = 0; i < 40; i++) { const x = R(0, w), y = R(0, h); g.beginPath(); for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2, r = k % 2 ? 4 : 10; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); }
   }).tex);
 }
@@ -304,40 +324,41 @@ function buildMaterials() {
   M.floor = std({ map: T.floor, roughness: 0.55 });
   M.wall = std({ map: T.wall, roughness: 0.85 });
   M.ceil = std({ map: T.ceil, roughness: 0.85 });
-  M.r2wall = std({ color: 0x1b2440, roughness: 0.95 });
-  M.r2ceil = std({ color: 0x05070f, roughness: 1 });
+  T.r2wall = rep(canvasTex(512, 512, (g, w, h) => plaid(g, w, h, ...PLAID.navy, 2)).tex);
+  M.r2wall = std({ map: T.r2wall, roughness: 0.95 });
+  M.r2ceil = std({ color: 0x07060D, roughness: 1 });
   M.r2floor = std({ map: T.slate, roughness: 0.6 });
   M.plaster = std({ map: T.brick, roughness: 0.95 });
   M.snow = std({ map: T.snow, roughness: 0.95 });
   M.street = std({ map: T.street, roughness: 0.85 });
   M.siding = std({ map: T.siding, roughness: 0.8 });
-  M.metal = std({ color: 0xc9c5bc, metalness: 0.6, roughness: 0.35 });
-  M.darkMetal = std({ color: 0x8a867c, metalness: 0.4, roughness: 0.5 });
-  M.brass = std({ color: 0xd6b878, metalness: 0.85, roughness: 0.3 });
-  M.gold = std({ color: 0xf2c14e, metalness: 1, roughness: 0.25, emissive: 0x332200 });
+  M.metal = std({ color: 0xCCD3D6, metalness: 0.6, roughness: 0.35 });
+  M.darkMetal = std({ color: 0x2E2F45, metalness: 0.4, roughness: 0.5 });
+  M.brass = std({ color: 0xD5DBDF, metalness: 0.85, roughness: 0.3 });
+  M.gold = std({ color: 0xE9EEF0, metalness: 1, roughness: 0.22 });
   M.walnut = std({ map: T.walnut, roughness: 0.55 });
   M.lightWood = std({ map: T.lightWood, roughness: 0.6 });
-  M.enamelWhite = std({ color: 0xF3EEE4, roughness: 0.45 });
-  M.enamelRed = std({ color: 0xE8826E, roughness: 0.45 });
-  M.lockRed = std({ color: 0x8C9178, metalness: 0.1, roughness: 0.5 });
+  M.enamelWhite = std({ color: 0xF2F6F4, roughness: 0.45 });
+  M.enamelRed = std({ color: 0xE46A62, roughness: 0.45 });
+  M.lockRed = std({ color: 0x63A177, metalness: 0.1, roughness: 0.5 });
   M.brick = std({ map: T.brick, roughness: 0.9 });
-  M.black = std({ color: 0x050505, roughness: 1 });
+  M.black = std({ color: 0x110E1E, roughness: 1 });
   const felt = (color, sheen = 0xeef3e6) => new THREE.MeshPhysicalMaterial({ color, roughness: 1, sheen: 1, sheenColor: new THREE.Color(sheen), sheenRoughness: 0.6 });
-  M.pine = felt(0x7C8A68); M.pineLight = felt(0x93A07E);
-  M.feltSage = felt(0x8C9178); M.feltSageDeep = felt(0x6F7A5E); M.feltCoral = felt(0xF6A593, 0xffe6dd); M.feltCream = felt(0xF5F2EB, 0xffffff);
-  M.bark = std({ color: 0x4a2e1b, roughness: 0.95 });
-  M.white = std({ color: 0xFBF8F2, roughness: 0.7 });
-  M.cushion = felt(0x8C9178);
-  M.rare = std({ map: T.rare, roughness: 0.35, emissive: 0x3a1600 });
+  M.pine = felt(0x4C8A61); M.pineLight = felt(0x63A177);
+  M.feltSage = felt(0x63A177); M.feltSageDeep = felt(0x4C8A61); M.feltCoral = felt(0xFB877E, 0xffe6dd); M.feltCream = felt(0xF4F9F7, 0xffffff);
+  M.bark = std({ color: 0x2E2F45, roughness: 0.95 });
+  M.white = std({ color: 0xF4F9F7, roughness: 0.7 });
+  M.cushion = felt(0x63A177);
+  M.rare = std({ map: T.rare, roughness: 0.3, metalness: 0.15, emissive: 0x1a1830 });
   M.wraps = T.wraps.map((t) => std({ map: t, roughness: 0.5 }));
-  M.ribbonGold = std({ color: 0xf2c14e, metalness: 0.6, roughness: 0.3 });
-  M.ribbonRed = std({ color: 0xE8826E, roughness: 0.4 });
+  M.ribbonGold = std({ color: 0xF4F9F7, metalness: 0.25, roughness: 0.35 });
+  M.ribbonRed = std({ color: 0xE46A62, roughness: 0.4 });
   M.ribbonWhite = std({ color: 0xffffff, roughness: 0.4 });
-  M.sleighRed = std({ color: 0xE07A63, roughness: 0.4, metalness: 0.05 });
+  M.sleighRed = std({ color: 0xE46A62, roughness: 0.4, metalness: 0.05 });
   M.glass = new THREE.MeshPhysicalMaterial({ color: 0xe8f0f4, roughness: 0.08, transparent: true, opacity: 0.32 });
-  M.paper = std({ color: 0xF6A593, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
-  M.paperCream = std({ color: 0xF8F3EA, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
-  M.burlap = std({ color: 0x8d6e4a, roughness: 0.95 });
+  M.paper = std({ color: 0xFB877E, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
+  M.paperCream = std({ color: 0xF4F9F7, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
+  M.burlap = std({ color: 0x63A177, roughness: 0.95 });
 
   // ---- surface realism: bump + roughness variation, varnish and enamel coats ----
   const SF = buildSurfaces(); M.SF = SF;
@@ -354,7 +375,7 @@ function buildMaterials() {
   const varnish = (old) => applySurface(new THREE.MeshPhysicalMaterial({ map: old.map, clearcoat: 0.3, clearcoatRoughness: 0.4 }), SF.wood, { normalScale: 0.5 });
   M.walnut = varnish(M.walnut); M.lightWood = varnish(M.lightWood);
   const enamel = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.2 });
-  M.enamelWhite = enamel(0xF3EEE4); M.enamelRed = enamel(0xE8826E); M.sleighRed = enamel(0xE07A63);
+  M.enamelWhite = enamel(0xF2F6F4); M.enamelRed = enamel(0xE46A62); M.sleighRed = enamel(0xE46A62);
   M.brass.roughness = 0.24; M.gold.roughness = 0.2; M.metal.roughness = 0.28;
   [M.pine, M.pineLight, M.feltSage, M.feltSageDeep, M.feltCoral, M.feltCream, M.cushion].forEach((m) => applySurface(m, SF.felt, { normalScale: 0.5, repeat: 3 }));
 }
@@ -368,8 +389,8 @@ export function setupLook(E) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.25;
-  scene.background = new THREE.Color(0xC9D7E8); // soft winter sky over the courtyard
-  scene.fog = new THREE.FogExp2(0x0a1030, 0);
+  scene.background = new THREE.Color(0xD9DBE6); // soft winter sky over the courtyard
+  scene.fog = new THREE.FogExp2(0x110E1E, 0);
 
   const add = (obj, collide = false) => {
     scene.add(obj);
@@ -389,7 +410,7 @@ export function setupLook(E) {
   });
   const rules = [
     [/^room1_floor$/, M.floor, [2]], [/^room1_wall_/, M.wall, [2, 4]], [/^room1_ceiling$/, M.ceil, [1.5]],
-    [/^room2_floor$/, M.r2floor, [2]], [/^room2_wall_/, M.r2wall], [/^room2_ceiling$/, M.r2ceil],
+    [/^room2_floor$/, M.r2floor, [2]], [/^room2_wall_/, M.r2wall, [3]], [/^room2_ceiling$/, M.r2ceil],
     [/^exit_floor$/, M.street, [6]], [/^exit_wall_E$/, M.siding, [2]],
     [/^conveyor_track$/, M.metal], [/^conveyor_hanger_/, M.darkMetal],
     [/^int_present_orange$/, M.rare, [0.35]],
@@ -428,7 +449,7 @@ export function setupLook(E) {
   area(1.2, 1.5, V(-3.0, 1.75, -0.05), V(-3.0, 1.2, -4), 2, 0xf0f5ff);
   area(1.2, 1.5, V(3.0, 1.75, -0.05), V(3.0, 1.2, -4), 2, 0xf0f5ff);
   // skylight opening (bright sky panel framed in pale oak)
-  { const sky = canvasTex(512, 256, (g, w, h) => { const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, '#d9e7f3'); grd.addColorStop(1, '#f6efe6'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  { const sky = canvasTex(512, 256, (g, w, h) => { const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, '#d9e7f3'); grd.addColorStop(1, '#F4F9F7'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(R(0, w), R(0, h), R(40, 110), R(12, 26), 0, 0, 7); g.fill(); } }).tex;
     const p = mesh(new THREE.PlaneGeometry(4.2, 2.2), new THREE.MeshBasicMaterial({ map: sky, color: new THREE.Color(1.15, 1.15, 1.15), fog: false }), 0, 3.985, -3.8);
     p.rotation.x = Math.PI / 2; scene.add(p);
@@ -437,7 +458,7 @@ export function setupLook(E) {
   // paper pendant lamps (coral)
   [[-2.6, -2.2], [2.6, -2.2], [-2.6, -6.3], [2.6, -6.3]].forEach(([x, z]) => {
     add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.55), M.darkMetal, x, 3.72, z));
-    const shade = mesh(new THREE.SphereGeometry(0.22, 20, 14), std({ color: 0xF8D8CC, roughness: 0.9, emissive: 0xF6A593, emissiveIntensity: 0.5 }), x, 3.3, z);
+    const shade = mesh(new THREE.SphereGeometry(0.22, 20, 14), std({ color: 0xFFC9C6, roughness: 0.9, emissive: 0xFB877E, emissiveIntensity: 0.5 }), x, 3.3, z);
     shade.scale.y = 0.8; add(shade);
     L(new THREE.PointLight(0xffd7b8, 0, 6, 1.6), 'room1', 1.6).position.set(x, 3.2, z);
   });
@@ -497,7 +518,7 @@ export function setupLook(E) {
   // Christmas tree, front-right corner
   const tree = new THREE.Group(); tree.position.set(4.2, 0, -0.85);
   tree.add(mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.4, 10), M.bark, 0, 0.2, 0));
-  tree.add(mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.3, 24), std({ color: 0xE8826E, roughness: 0.7 }), 0, 0.15, 0));
+  tree.add(mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.3, 24), std({ color: 0xE46A62, roughness: 0.7 }), 0, 0.15, 0));
   [[0.72, 0.95, 0.75], [0.58, 0.85, 1.3], [0.44, 0.75, 1.8], [0.28, 0.6, 2.25]].forEach(([r, h, y]) => {
     const g = new THREE.ConeGeometry(r, h, 14, 3);
     const p = g.attributes.position;
@@ -542,7 +563,7 @@ export function setupLook(E) {
   fp.add(boxM(0.45, 1.3, 1.6, M.plaster, 4.78, 0.65, -2.5));
   fp.add(boxM(0.62, 0.1, 1.9, M.walnut, 4.7, 1.35, -2.5));
   fp.add(boxM(0.75, 0.06, 1.9, std({ color: 0xd8cfc0, roughness: 0.8 }), 4.63, 0.03, -2.5));
-  const mouth = mesh(new THREE.CircleGeometry(0.42, 32, 0, Math.PI), std({ color: 0x3a2f28, roughness: 1 }), 4.553, 0.08, -2.5); mouth.rotation.y = -Math.PI / 2; fp.add(mouth);
+  const mouth = mesh(new THREE.CircleGeometry(0.42, 32, 0, Math.PI), std({ color: 0x2E2F45, roughness: 1 }), 4.553, 0.08, -2.5); mouth.rotation.y = -Math.PI / 2; fp.add(mouth);
   [[-0.15, 0.4], [0.12, -0.3]].forEach(([dz, rot]) => { const log = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), M.bark, 4.48, 0.12, -2.5 + dz); log.rotation.set(Math.PI / 2, 0, rot); fp.add(log); });
   [PAL.coral, PAL.sage, PAL.cream].forEach((c, i) => { // stockings
     const s = new THREE.Group(); s.position.set(4.38, 1.12, -3.0 + i * 0.5);
@@ -564,7 +585,7 @@ export function setupLook(E) {
     const g = new THREE.Group(); g.position.copy(pos); g.rotation.y = rotY;
     const pane = mesh(new THREE.PlaneGeometry(1.2, 1.5), new THREE.MeshBasicMaterial({ map: T.nightWindow, fog: false }), 0, 0, 0.002);
     g.add(pane);
-    const fr = std({ color: 0xFBF8F2, roughness: 0.6 });
+    const fr = std({ color: 0xF4F9F7, roughness: 0.6 });
     g.add(boxM(1.36, 0.08, 0.1, fr, 0, 0.79, 0.04), boxM(1.36, 0.08, 0.1, fr, 0, -0.79, 0.04), boxM(0.08, 1.66, 0.1, fr, -0.64, 0, 0.04), boxM(0.08, 1.66, 0.1, fr, 0.64, 0, 0.04));
     g.add(boxM(0.04, 1.5, 0.06, fr, 0, 0, 0.03), boxM(1.2, 0.04, 0.06, fr, 0, 0.1, 0.03));
     g.add(boxM(1.5, 0.06, 0.24, M.walnut, 0, -0.84, 0.1));
@@ -673,53 +694,48 @@ export function setupLook(E) {
   ribbonOn(E.get('int_present_orange'), M.ribbonGold);
   for (let i = 1; i <= 4; i++) { const d = E.named[`int_present_decoy_0${i}`]; if (d) ribbonOn(d, pick([M.ribbonGold, M.ribbonRed, M.ribbonWhite])); }
 
-  // ---------- mailboxes: glossy white, with one bright colour sweep running across all three ----------
+  // ---------- mailboxes: snow-white boxes, each lid in one of the kit's plaids ----------
   {
-    const STOPS = ['#FF6FA3', '#FF4B4B', '#FF8A1F', '#FFC21A', '#1DB866', '#00A9C4', '#3A86FF'].map((c) => new THREE.Color(c));
-    const grad = (t) => {
-      t = Math.min(1, Math.max(0, t)) * (STOPS.length - 1);
-      const i = Math.min(STOPS.length - 2, Math.floor(t));
-      return STOPS[i].clone().lerp(STOPS[i + 1], t - i);
-    };
+    const KINDS = ['red', 'green', 'navy'];
     const bodies = [1, 2, 3].map((i) => E.named[`mailbox_0${i}_body`]).filter(Boolean);
-    const row = new THREE.Box3(); bodies.forEach((b) => row.union(new THREE.Box3().setFromObject(b)));
-    const x0 = row.min.x, x1 = row.max.x;
-    const gloss = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.12 });
-    const white = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.15 });
-    const grey = std({ color: 0xDADCE0, metalness: 0.55, roughness: 0.3 });
-    const charcoal = std({ color: 0x5F6368, roughness: 0.45 });
-    const put = (o, mat) => o && o.traverse((m) => {
-      if (!m.isMesh) return;
-      m.material = m.userData.ownMat ? mat.clone() : mat; delete m.userData.baseEm;
-    });
-    const sweep = (o) => o && (o.updateWorldMatrix(true, true), o.traverse((m) => {
+    const spans = bodies.map((b) => new THREE.Box3().setFromObject(b));
+    const white = new THREE.MeshPhysicalMaterial({ color: KIT.snow, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.15 });
+    const silver = std({ color: 0xD5DBDF, metalness: 0.6, roughness: 0.28 });
+    const navyM = std({ color: 0x202132, roughness: 0.45 });
+    const put = (o, mat) => o && o.traverse((m) => { if (!m.isMesh) return; m.material = m.userData.ownMat ? mat.clone() : mat; delete m.userData.baseEm; });
+    const lidMats = KINDS.map((k) => new THREE.MeshPhysicalMaterial({ map: rep(canvasTex(256, 256, (g, w, h) => plaid(g, w, h, ...PLAID[k], 2)).tex), roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.2 }));
+    bodies.forEach((b) => put(b, white));
+    [1, 2, 3].forEach((i, k) => { const lid = E.named[`int_mailbox_0${i}_lid`]; if (lid) { boxUV(lid, 0.45); put(lid, lidMats[k]); } });
+    // bands and flags: solid kit colour of whichever box they belong to
+    const solid = KINDS.map((k) => new THREE.Color(PLAID[k][0]));
+    const byBox = (o) => o && (o.updateWorldMatrix(true, true), o.traverse((m) => {
       if (!m.isMesh) return;
       const pos = m.geometry.attributes.position, col = new Float32Array(pos.count * 3), p = V();
-      for (let i = 0; i < pos.count; i++) { p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); const c = grad((p.x - x0) / (x1 - x0)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+        let k = 0, best = Infinity; spans.forEach((sp, j) => { const d = Math.abs(p.x - (sp.min.x + sp.max.x) / 2); if (d < best) { best = d; k = j; } });
+        col[i * 3] = solid[k].r; col[i * 3 + 1] = solid[k].g; col[i * 3 + 2] = solid[k].b;
+      }
       m.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    }) || put(o, gloss));
-    bodies.forEach((b) => put(b, white));
-    [1, 2, 3].forEach((i) => sweep(E.named[`int_mailbox_0${i}_lid`]));
-    sweep(E.named.dtl_mailbox_bands__enamelRed); sweep(E.named.dtl_mailbox_flags__enamelRed);
-    ['dtl_mailbox_slots__brass', 'dtl_mailbox_hinges__brass', 'dtl_mailbox_flagpoles__darkMetal', 'dtl_mailbox_plinths__darkMetal'].forEach((n) => put(E.named[n], grey));
-    [1, 2, 3].forEach((i) => put(E.named[`int_mailbox_0${i}_lid__brass_handle`], grey));
-    put(E.named.dtl_mailbox_slot_holes__black, charcoal);
+      m.material = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.15 });
+    }));
+    byBox(E.named.dtl_mailbox_bands__enamelRed); byBox(E.named.dtl_mailbox_flags__enamelRed);
+    ['dtl_mailbox_slots__brass', 'dtl_mailbox_hinges__brass', 'dtl_mailbox_flagpoles__darkMetal'].forEach((n) => put(E.named[n], silver));
+    [1, 2, 3].forEach((i) => put(E.named[`int_mailbox_0${i}_lid__brass_handle`], silver));
+    put(E.named.dtl_mailbox_plinths__darkMetal, navyM); put(E.named.dtl_mailbox_slot_holes__black, navyM);
 
-    // emblem plate on each front: that box's slice of the colour sweep + a clean label
+    // emblem plate on each front
     const MAIL_EMBLEM_URL = null; // optional: path to the team's own artwork, e.g. 'assets/mail_emblem.png'
     const plates = bodies.map((body, k) => {
-      const b = new THREE.Box3().setFromObject(body), c = b.getCenter(V());
-      const tA = (b.min.x - x0) / (x1 - x0), tB = (b.max.x - x0) / (x1 - x0);
+      const b = spans[k], c = b.getCenter(V());
       const tex = canvasTex(512, 384, (g, w, h) => {
-        g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 44); g.fill();
-        const lg = g.createLinearGradient(40, 0, w - 40, 0);
-        for (let j = 0; j <= 6; j++) lg.addColorStop(j / 6, '#' + grad(tA + (tB - tA) * (j / 6)).getHexString());
-        g.fillStyle = lg; g.beginPath(); g.roundRect(44, 52, w - 88, 92, 46); g.fill();
-        g.fillStyle = '#ffffff'; g.font = '700 56px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = KIT.snow; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 44); g.fill();
+        g.save(); g.beginPath(); g.roundRect(44, 52, w - 88, 92, 46); g.clip(); g.translate(44, 52); plaid(g, w - 88, 92, ...PLAID[KINDS[k]], 1); g.restore();
+        g.fillStyle = KIT.snow; g.font = '700 56px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(String(k + 1), w / 2, 100);
-        g.fillStyle = '#3c4043'; g.font = '700 54px "Google Sans", Roboto, sans-serif';
+        g.fillStyle = KIT.navy; g.font = '700 54px "Google Sans", Roboto, sans-serif';
         g.fillText('Letters to Santa', w / 2, 228);
-        g.fillStyle = '#5f6368'; g.font = '500 32px "Google Sans", Roboto, sans-serif';
+        g.fillStyle = '#4b4a5c'; g.font = '500 32px "Google Sans", Roboto, sans-serif';
         g.fillText('North Pole Mail  ·  Box ' + (k + 1) + ' of 3', w / 2, 290);
       }).tex;
       const mat = std({ map: tex, roughness: 0.35 });
@@ -740,14 +756,14 @@ export function setupLook(E) {
     lens.rotation.z = Math.PI / 2; f.add(lens); }
 
   // ---------- 5. room 2: night sky room ----------
-  const cladR2 = std({ color: 0x161d3b, roughness: 0.95 });
+  const cladR2 = std({ color: 0x202132, roughness: 0.95 });
   const plane = (w, h, mat, x, y, z, ry) => { const p = mesh(new THREE.PlaneGeometry(w, h), mat, x, y, z); p.rotation.y = ry; p.receiveShadow = true; scene.add(p); return p; };
   plane(4.4, 3.5, cladR2, -3.8, 1.75, -8.205, Math.PI);
   plane(0.4, 3.5, cladR2, -0.2, 1.75, -8.205, Math.PI);
   plane(1.2, 1.3, cladR2, -1.0, 2.85, -8.205, Math.PI);
   // console buttons glow + arrow glyphs
   const glyph = (ch, col) => canvasTex(128, 128, (g, w, h) => { g.fillStyle = col; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 64, 70); }).tex;
-  const BTN = { up: ['↑', '#4285f4'], right: ['→', '#34a853'], down: ['↓', '#fbbc04'], left: ['←', '#ea4335'], reset: ['↺', '#5f6368'] };
+  const BTN = { up: ['↑', '#202132'], right: ['→', '#63A177'], down: ['↓', '#FFA2A3'], left: ['←', '#FB877E'], reset: ['↺', '#5f6368'] };
   for (const [n, [ch, col]] of Object.entries(BTN)) {
     const o = E.named['int_btn_' + n]; if (!o) continue;
     const b = new THREE.Box3().setFromObject(o), c = b.getCenter(V());
@@ -763,11 +779,11 @@ export function setupLook(E) {
   }
   { const cb = new THREE.Box3().setFromObject(E.get('console_base'));
     const lab = canvasTex(720, 420, (g, w, h) => {
-      g.fillStyle = '#0f1630'; g.beginPath(); g.roundRect(0, 0, w, h, 36); g.fill();
-      g.strokeStyle = '#d6b878'; g.lineWidth = 8; g.stroke();
-      g.fillStyle = '#E9F3F0'; g.textAlign = 'center';
+      g.fillStyle = '#110E1E'; g.beginPath(); g.roundRect(0, 0, w, h, 36); g.fill();
+      g.strokeStyle = '#D5DBDF'; g.lineWidth = 8; g.stroke();
+      g.fillStyle = '#E8F1EC'; g.textAlign = 'center';
       g.font = 'bold 64px "Google Sans", Roboto, sans-serif'; g.fillText('SLEIGH CONTROL', w / 2, 100);
-      g.fillStyle = '#F6A593'; g.font = 'bold 40px "Google Sans", Roboto, sans-serif';
+      g.fillStyle = '#FB877E'; g.font = 'bold 40px "Google Sans", Roboto, sans-serif';
       g.fillText('↑ points to the star map', w / 2, 190);
       g.fillStyle = '#aab6d8'; g.font = '34px "Google Sans", Roboto, sans-serif';
       g.fillText('Stand here, face the map,', w / 2, 280);
@@ -818,7 +834,7 @@ export function setupLook(E) {
   [[0.7, -13.5], [5.5, -13.5], [5.5, -8.7]].forEach(([x, z]) => {
     const lamp = new THREE.Group(); lamp.position.set(x, 0, z);
     lamp.add(mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.4, 16), M.feltSageDeep, 0, 1.2, 0));
-    lamp.add(mesh(new THREE.SphereGeometry(0.2, 20, 14), std({ color: 0xF8D8CC, emissive: 0xF6A593, emissiveIntensity: 0.6, roughness: 0.9 }), 0, 2.55, 0));
+    lamp.add(mesh(new THREE.SphereGeometry(0.2, 20, 14), std({ color: 0xFFC9C6, emissive: 0xFB877E, emissiveIntensity: 0.6, roughness: 0.9 }), 0, 2.55, 0));
     
     add(lamp);
     L(new THREE.PointLight(0xffcf9f, 0, 6, 1.6), 'exit', 3.4).position.set(x, 2.45, z);
@@ -875,7 +891,7 @@ export function setupLook(E) {
     scene.environment = envs.room1 || saved;
   }
   const ENV_I = { room1: 0.5, room2: 1.2, exit: 0.5 };
-  const FOG = { room1: [0xefe4d4, 0.012], room2: [0x0a1030, 0.05], exit: [0xd6dfeb, 0.026] };
+  const FOG = { room1: [0xEEF3F1, 0.012], room2: [0x110E1E, 0.05], exit: [0xDFE4EA, 0.026] };
   const fogC = new THREE.Color();
   let sunT = 0;
 

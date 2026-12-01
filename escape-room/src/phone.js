@@ -24,7 +24,7 @@ function screenGeo(uv) {
   return g;
 }
 
-export function makePhone({ lockMat, feedMat, frameColor = 0xB9D1C5, backColor = 0xDCE9E2 } = {}) {
+export function makePhone({ lockMat, feedMat, frameColor = 0xD5DBDF, backColor = 0xF4F9F7 } = {}) {
   const g = new THREE.Group();
   const frame = new THREE.MeshStandardMaterial({ color: frameColor, metalness: 0.75, roughness: 0.32 });
   const back = new THREE.MeshPhysicalMaterial({ color: backColor, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.3 });
@@ -75,7 +75,7 @@ export function handMaterials() {
     skin: new THREE.MeshPhysicalMaterial({ color: 0xF0C3A2, roughness: 0.52, sheen: 0.5, sheenColor: new THREE.Color(0xffc9b0), sheenRoughness: 0.4, emissive: 0x2a0e04, emissiveIntensity: 0.35 }),
     crease: new THREE.MeshStandardMaterial({ color: 0xE3A98A, roughness: 0.6 }),
     nail: new THREE.MeshPhysicalMaterial({ color: 0xF7D9CC, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.15 }),
-    sleeve: felt(0xF6A593), cuff: felt(0xF5F2EB),
+    sleeve: felt(0xFB877E), cuff: felt(0xF4F9F7),
   };
 }
 

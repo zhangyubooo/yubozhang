@@ -7,14 +7,14 @@ const felt = (c, sheen = 0xffffff) => new THREE.MeshPhysicalMaterial({ color: c,
 const skinMat = () => new THREE.MeshStandardMaterial({ color: 0xF2C7A8, roughness: 0.65 });
 const solid = (c, r = 0.5, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 
-export const LOOKS = {
-  sam: { body: 0x8C9178, trim: 0x6F7A5E, hat: 0xE8826E, pom: 0xF5F2EB, shoes: 0xE8826E, hair: 0xB5653F, scale: 1 },
-  elfA: { body: 0xE9C7B8, trim: 0xD9A08F, hat: 0x6F7A5E, pom: 0xF5F2EB, shoes: 0x6F7A5E, hair: 0x6b4a33, scale: 0.92 },
-  elfB: { body: 0xA9B79A, trim: 0x8C9178, hat: 0xF6A593, pom: 0xF5F2EB, shoes: 0xF6A593, hair: 0x2f2a26, scale: 0.95 },
-  elfC: { body: 0xF6A593, trim: 0xE8826E, hat: 0x8C9178, pom: 0xF5F2EB, shoes: 0x8C9178, hair: 0xC98A4B, scale: 0.9 },
-  elfD: { body: 0xE7C77A, trim: 0xC9A65A, hat: 0xE8826E, pom: 0xF5F2EB, shoes: 0xE8826E, hair: 0x7a4b2f, scale: 0.93 },
-  visitor: { body: 0xF6A593, trim: 0xE8826E, hat: 0x8C9178, pom: 0xF5F2EB, shoes: 0x6b6a64, hair: 0x2f2a26, scale: 1.42, human: true },
-  santa: { body: 0xE07A63, trim: 0xFBF8F2, hat: 0xE07A63, pom: 0xFBF8F2, shoes: 0x3b302a, hair: 0xFBF8F2, scale: 1.45, santa: true },
+export const LOOKS = { // all in the colour kit: Soft Green, Pastel Red, Obsidian Navy, Snow White
+  sam: { body: 0x63A177, trim: 0x4C8A61, hat: 0xFB877E, pom: 0xF4F9F7, shoes: 0xFB877E, hair: 0xB5653F, scale: 1 },
+  elfA: { body: 0xF4F9F7, trim: 0xFB877E, hat: 0x63A177, pom: 0xF4F9F7, shoes: 0x63A177, hair: 0x6b4a33, scale: 0.92 },
+  elfB: { body: 0x6CB18F, trim: 0x4C8A61, hat: 0xFB877E, pom: 0xF4F9F7, shoes: 0x202132, hair: 0x2f2a26, scale: 0.95 },
+  elfC: { body: 0xFB877E, trim: 0xE46A62, hat: 0x63A177, pom: 0xF4F9F7, shoes: 0x63A177, hair: 0xC98A4B, scale: 0.9 },
+  elfD: { body: 0x202132, trim: 0x110E1E, hat: 0xFB877E, pom: 0xF4F9F7, shoes: 0xFB877E, hair: 0x7a4b2f, scale: 0.93 },
+  visitor: { body: 0xFB877E, trim: 0xE46A62, hat: 0x63A177, pom: 0xF4F9F7, shoes: 0x202132, hair: 0x2f2a26, scale: 1.42, human: true },
+  santa: { body: 0xE46A62, trim: 0xF4F9F7, hat: 0xE46A62, pom: 0xF4F9F7, shoes: 0x110E1E, hair: 0xF4F9F7, scale: 1.45, santa: true },
 };
 
 function m(geo, mat, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; }
@@ -31,19 +31,19 @@ export class Character {
   constructor(look = LOOKS.sam) {
     this.look = look;
     const L = look, isSanta = !!L.santa;
-    const body = felt(L.body), trim = felt(L.trim), skin = skinMat(), cream = felt(0xF5F2EB), hatF = felt(L.hat);
-    const brass = solid(0xd6b878, 0.3, 0.85);
+    const body = felt(L.body), trim = felt(L.trim), skin = skinMat(), cream = felt(0xF4F9F7), hatF = felt(L.hat);
+    const brass = solid(0xD5DBDF, 0.3, 0.85);
     this.root = new THREE.Group();
     this.rig = new THREE.Group(); this.rig.scale.setScalar(L.scale); this.root.add(this.rig);
 
     // ---- legs: striped stockings, curled shoes with a little bell
-    const stock = isSanta ? felt(0x3b302a) : new THREE.MeshPhysicalMaterial({ map: stripes('#F5F2EB', hex(L.hat), 10), roughness: 1, sheen: 1, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.5 });
+    const stock = isSanta ? felt(0x110E1E) : new THREE.MeshPhysicalMaterial({ map: stripes('#F4F9F7', hex(L.hat), 10), roughness: 1, sheen: 1, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.5 });
     this.legs = [-1, 1].map((s) => {
       const p = new THREE.Group(); p.position.set(0.075 * s, 0.4, 0);
       p.add(m(new THREE.CapsuleGeometry(0.06, 0.22, 8, 16), stock, 0, -0.17, 0));
       const shoe = m(new THREE.SphereGeometry(1, 24, 16), felt(L.shoes), 0, -0.335, 0.045); shoe.scale.set(0.08, 0.058, 0.14); p.add(shoe);
       if (isSanta) {
-        const cuff = m(new THREE.TorusGeometry(0.07, 0.025, 10, 24), felt(0xFBF8F2), 0, -0.24, 0); cuff.rotation.x = Math.PI / 2; p.add(cuff);
+        const cuff = m(new THREE.TorusGeometry(0.07, 0.025, 10, 24), felt(0xF4F9F7), 0, -0.24, 0); cuff.rotation.x = Math.PI / 2; p.add(cuff);
       } else {
         const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.34, 0.16), new THREE.Vector3(0, -0.32, 0.22), new THREE.Vector3(0, -0.27, 0.24), new THREE.Vector3(0, -0.245, 0.215)]);
         p.add(m(new THREE.TubeGeometry(curve, 16, 0.022, 10, false), felt(L.shoes)));
@@ -58,7 +58,7 @@ export class Character {
     const bodyR = isSanta ? 0.26 : 0.2;
     this.torso.add(m(new THREE.CapsuleGeometry(bodyR, 0.24, 10, 28), body, 0, 0.22, 0));
     this.torso.add(m(new THREE.CylinderGeometry(bodyR, bodyR + 0.07, 0.16, 32), isSanta ? body : trim, 0, 0.06, 0));
-    if (isSanta) { const fur = m(new THREE.TorusGeometry(bodyR + 0.07, 0.035, 10, 36), felt(0xFBF8F2), 0, -0.01, 0); fur.rotation.x = Math.PI / 2; this.torso.add(fur); }
+    if (isSanta) { const fur = m(new THREE.TorusGeometry(bodyR + 0.07, 0.035, 10, 36), felt(0xF4F9F7), 0, -0.01, 0); fur.rotation.x = Math.PI / 2; this.torso.add(fur); }
     else {
       for (let k = 0; k < 14; k++) { // felt points around the hem
         const a = (k / 14) * Math.PI * 2;
@@ -74,7 +74,7 @@ export class Character {
       [0, 1, 2].forEach((k) => this.torso.add(m(new THREE.SphereGeometry(0.019, 12, 8), hatF, 0, 0.33 - k * 0.055, bodyR + 0.004)));
     }
     // collar
-    if (isSanta) { const c = m(new THREE.TorusGeometry(0.13, 0.05, 12, 28), felt(0xFBF8F2), 0, 0.42, 0); c.rotation.x = Math.PI / 2; this.torso.add(c); }
+    if (isSanta) { const c = m(new THREE.TorusGeometry(0.13, 0.05, 12, 28), felt(0xF4F9F7), 0, 0.42, 0); c.rotation.x = Math.PI / 2; this.torso.add(c); }
     else for (let k = 0; k < 10; k++) {
       const a = (k / 10) * Math.PI * 2;
       const petal = m(new THREE.ConeGeometry(0.05, 0.11, 4), k % 2 ? cream : hatF, Math.sin(a) * 0.15, 0.4, Math.cos(a) * 0.15);
@@ -85,8 +85,8 @@ export class Character {
     this.arms = [-1, 1].map((s) => {
       const p = new THREE.Group(); p.position.set((bodyR + 0.02) * s, 0.36, 0);
       p.add(m(new THREE.CapsuleGeometry(0.05, 0.19, 8, 16), body, 0, -0.12, 0));
-      const cuff = m(new THREE.TorusGeometry(0.05, 0.018, 8, 20), isSanta ? felt(0xFBF8F2) : cream, 0, -0.235, 0); cuff.rotation.x = Math.PI / 2; p.add(cuff);
-      const mit = isSanta ? felt(0x3b302a) : L.human ? skin : hatF;
+      const cuff = m(new THREE.TorusGeometry(0.05, 0.018, 8, 20), isSanta ? felt(0xF4F9F7) : cream, 0, -0.235, 0); cuff.rotation.x = Math.PI / 2; p.add(cuff);
+      const mit = isSanta ? felt(0x110E1E) : L.human ? skin : hatF;
       const hand = m(new THREE.SphereGeometry(1, 16, 12), mit, 0, -0.29, 0); hand.scale.set(0.055, 0.065, 0.045); p.add(hand);
       p.add(m(new THREE.SphereGeometry(0.022, 10, 8), mit, -0.03 * s * -1, -0.27, 0.035));
       this.torso.add(p); return p;
@@ -105,12 +105,12 @@ export class Character {
     if (!isSanta && !L.human) [-1, 1].forEach((s) => {
       const ear = new THREE.Group(); ear.position.set(s * (hr + 0.015), hr + 0.03, -0.01); ear.rotation.z = -s * 1.15; this.head.add(ear);
       const outer = m(new THREE.ConeGeometry(0.052, 0.18, 16), skin); outer.scale.z = 0.42; ear.add(outer);
-      const inner = m(new THREE.ConeGeometry(0.03, 0.12, 12), solid(0xE9A08C, 0.7), 0, -0.01, 0.012); inner.scale.z = 0.3; ear.add(inner);
+      const inner = m(new THREE.ConeGeometry(0.03, 0.12, 12), solid(0xFB877E, 0.7), 0, -0.01, 0.012); inner.scale.z = 0.3; ear.add(inner);
     });
     // eyes: white, iris, highlight; eyelids are the blink
     this.eyes = [-1, 1].map((s) => {
       const e = new THREE.Group(); e.position.set(s * 0.062, hr + 0.03, hr * 0.88); this.head.add(e);
-      const white = m(new THREE.SphereGeometry(0.032, 20, 14), solid(0xfffdf8, 0.3)); white.scale.z = 0.55; e.add(white);
+      const white = m(new THREE.SphereGeometry(0.032, 20, 14), solid(0xF4F9F7, 0.3)); white.scale.z = 0.55; e.add(white);
       e.add(m(new THREE.SphereGeometry(0.021, 16, 12), solid(0x3b2a20, 0.25), 0, -0.002, 0.012));
       e.add(m(new THREE.SphereGeometry(0.012, 12, 8), solid(0x111111, 0.2), 0, -0.002, 0.024));
       e.add(m(new THREE.SphereGeometry(0.006, 8, 6), solid(0xffffff, 0.1), 0.008, 0.01, 0.031));
@@ -118,9 +118,9 @@ export class Character {
     });
     this.lids = [-1, 1].map((s) => { const lid = m(new THREE.SphereGeometry(0.035, 20, 14), skin, s * 0.062, hr + 0.03, hr * 0.885); lid.scale.set(1, 1, 1.05); lid.visible = false; this.head.add(lid); return lid; });
     [-1, 1].forEach((s) => { const b = m(new THREE.CapsuleGeometry(0.009, 0.045, 4, 8), solid(isSanta ? 0xf2f2f2 : L.hair, 0.8), s * 0.064, hr + 0.082, hr * 0.84); b.rotation.z = Math.PI / 2 + s * 0.22; this.head.add(b); });
-    const nose = m(new THREE.SphereGeometry(0.034, 16, 12), solid(0xE9A08C, 0.55), 0, hr - 0.012, hr * 0.98); nose.scale.set(1, 0.9, 0.9); this.head.add(nose);
+    const nose = m(new THREE.SphereGeometry(0.034, 16, 12), solid(0xFB877E, 0.55), 0, hr - 0.012, hr * 0.98); nose.scale.set(1, 0.9, 0.9); this.head.add(nose);
     [-1, 1].forEach((s) => {
-      const c = m(new THREE.SphereGeometry(0.036, 14, 10), solid(0xF4AE9A, 0.8), s * 0.108, hr - 0.04, hr * 0.76); c.scale.z = 0.3; this.head.add(c);
+      const c = m(new THREE.SphereGeometry(0.036, 14, 10), solid(0xFFA2A3, 0.8), s * 0.108, hr - 0.04, hr * 0.76); c.scale.z = 0.3; this.head.add(c);
       if (!isSanta) for (let k = 0; k < 3; k++) this.head.add(m(new THREE.SphereGeometry(0.004, 6, 4), solid(0xb07a5a, 0.8), s * (0.09 + k * 0.014), hr - 0.025 - (k % 2) * 0.01, hr * 0.82));
     });
     // a calm, fixed smile
@@ -130,7 +130,7 @@ export class Character {
     for (let k = 0; k < 9; k++) { const a = -1.3 + (k / 8) * 2.6; this.head.add(m(new THREE.SphereGeometry(0.038, 12, 8), felt(L.hair), Math.sin(a) * hr * 0.96, hr + 0.1 + Math.cos(a * 2) * 0.01, Math.cos(a) * hr * (isSanta ? 0.4 : 0.62))); }
     [-1, 1].forEach((s) => { for (let k = 0; k < 3; k++) this.head.add(m(new THREE.SphereGeometry(0.035, 10, 8), felt(L.hair), s * (hr * 0.9), hr - 0.01 + k * 0.045, -0.06 - k * 0.02)); });
     if (isSanta) {
-      const beard = felt(0xFBF8F2);
+      const beard = felt(0xF4F9F7);
       for (let k = 0; k < 18; k++) { const a = -1.5 + (k / 17) * 3.0; this.head.add(m(new THREE.SphereGeometry(0.06, 14, 10), beard, Math.sin(a) * hr * 0.85, hr - 0.11 - Math.cos(a) * 0.05 - (k % 2) * 0.03, Math.cos(a) * hr * 0.75)); }
       [-1, 1].forEach((s) => { const mo = m(new THREE.SphereGeometry(0.042, 12, 8), beard, s * 0.045, hr - 0.045, hr * 0.93); mo.scale.set(1.3, 0.6, 0.7); mo.rotation.z = s * 0.3; this.head.add(mo); });
       smile.visible = false;
@@ -151,10 +151,10 @@ export class Character {
 
     // carried present (Sam only)
     this.present = new THREE.Group();
-    this.present.add(m(new THREE.BoxGeometry(0.2, 0.18, 0.2), solid(0xff7a00, 0.4)));
-    this.present.add(m(new THREE.BoxGeometry(0.21, 0.19, 0.04), solid(0xE7C77A, 0.3, 0.5)));
-    this.present.add(m(new THREE.BoxGeometry(0.04, 0.19, 0.21), solid(0xE7C77A, 0.3, 0.5)));
-    [-1, 1].forEach((s) => { const bow = m(new THREE.TorusGeometry(0.03, 0.01, 6, 14), solid(0xE7C77A, 0.3, 0.5), s * 0.025, 0.11, 0); bow.rotation.set(0, Math.PI / 2, s * 0.6); this.present.add(bow); });
+    this.present.add(m(new THREE.BoxGeometry(0.2, 0.18, 0.2), solid(0x202132, 0.4)));
+    this.present.add(m(new THREE.BoxGeometry(0.21, 0.19, 0.04), solid(0xFFA2A3, 0.3, 0.5)));
+    this.present.add(m(new THREE.BoxGeometry(0.04, 0.19, 0.21), solid(0xFFA2A3, 0.3, 0.5)));
+    [-1, 1].forEach((s) => { const bow = m(new THREE.TorusGeometry(0.03, 0.01, 6, 14), solid(0xFFA2A3, 0.3, 0.5), s * 0.025, 0.11, 0); bow.rotation.set(0, Math.PI / 2, s * 0.6); this.present.add(bow); });
     this.present.position.set(0.0, 0.62, 0.26); this.present.visible = false;
     this.rig.add(this.present);
 
@@ -229,15 +229,15 @@ export function renderSamFrames(renderer) {
   const W = 384, H = 576, IW = 300, IH = 500;
   const rt = new THREE.WebGLRenderTarget(IW, IH);
   rt.texture.colorSpace = THREE.SRGBColorSpace;
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xF7F1E6);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xF4F9F7);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd8ccb4, 2.2));
   const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(2, 4, 3); scene.add(sun);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshStandardMaterial({ color: 0xE3D9C8 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshStandardMaterial({ color: 0xECF1EE })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
   const box = new THREE.Group(); box.position.set(0.75, 0, -0.1); scene.add(box);
-  box.add(m(new THREE.BoxGeometry(0.5, 0.75, 0.4), new THREE.MeshStandardMaterial({ color: 0xF3EEE4, roughness: 0.45 }), 0, 0.375, 0));
-  box.add(m(new THREE.BoxGeometry(0.54, 0.06, 0.44), new THREE.MeshStandardMaterial({ color: 0xE8826E, roughness: 0.45 }), 0, 0.78, 0));
+  box.add(m(new THREE.BoxGeometry(0.5, 0.75, 0.4), new THREE.MeshStandardMaterial({ color: 0xF2F6F4, roughness: 0.45 }), 0, 0.375, 0));
+  box.add(m(new THREE.BoxGeometry(0.54, 0.06, 0.44), new THREE.MeshStandardMaterial({ color: 0xE46A62, roughness: 0.45 }), 0, 0.78, 0));
   const sam = new Character(LOOKS.sam); scene.add(sam.root);
-  const torch = m(new THREE.CylinderGeometry(0.025, 0.035, 0.16, 12), new THREE.MeshStandardMaterial({ color: 0x8a867c }), 0, -0.32, 0.05);
+  const torch = m(new THREE.CylinderGeometry(0.025, 0.035, 0.16, 12), new THREE.MeshStandardMaterial({ color: 0x2E2F45 }), 0, -0.32, 0.05);
   torch.rotation.x = Math.PI / 2; sam.arms[0].add(torch);
   const beam = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.5, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xb388ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
   beam.rotation.x = -Math.PI / 2; beam.position.set(0, -0.32, 0.33); sam.arms[0].add(beam);
@@ -262,7 +262,7 @@ export function renderSamFrames(renderer) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
     g.fillStyle = '#1d1b19'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#F7F1E6';
+    g.fillStyle = '#F4F9F7';
     for (let y = H * 0.04; y < H; y += H * 0.1) { g.fillRect(W * 0.025, y, W * 0.06, H * 0.05); g.fillRect(W * 0.915, y, W * 0.06, H * 0.05); }
     const img = g.createImageData(IW, IH);
     for (let y = 0; y < IH; y++) img.data.set(px.subarray((IH - 1 - y) * IW * 4, (IH - y) * IW * 4), y * IW * 4); // flip
