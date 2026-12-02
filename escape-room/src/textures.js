@@ -93,13 +93,25 @@ export function drawSamFrame(g, w, h, i) {
 export const samFrame = (i) => canvasTex(384, 576, (g, w, h) => drawSamFrame(g, w, h, i));
 
 // ---- props ----
-export const tag = (code) => canvasTex(512, 300, (g, w, h) => {
+// word-lock colours (from the colour kit): right spot, wrong spot, not in the word
+export const WORD_COL = { g: '#63A177', y: '#FB877E', b: '#3A3C55' };
+// The rare present's tag: Sam's unfinished word game — two guesses with their colour feedback.
+export const wordTag = (rows) => canvasTex(512, 300, (g, w, h) => {
   g.fillStyle = '#F4F9F7'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#E46A62'; g.lineWidth = 16; g.strokeRect(8, 8, w - 16, h - 16);
-  g.fillStyle = '#E46A62'; g.font = `bold 46px ${FONT}`; g.textAlign = 'center';
-  g.fillText('RARE · NORTH POLE', w / 2, 80);
-  g.fillStyle = '#1f1f1f'; g.font = `bold 150px ${FONT}`;
-  g.fillText(code, w / 2, 235);
+  g.strokeStyle = '#E46A62'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12);
+  g.fillStyle = '#110E1E'; g.font = `bold 30px ${FONT}`; g.textAlign = 'center';
+  g.fillText("SAM'S WORD LOCK  ·  2 / 6", w / 2, 50);
+  const T = 66, gap = 9, x0 = (w - (T * 5 + gap * 4)) / 2;
+  rows.forEach(({ word, marks }, r) => {
+    for (let i = 0; i < 5; i++) {
+      const x = x0 + i * (T + gap), y = 68 + r * (T + gap);
+      g.fillStyle = WORD_COL[marks[i]]; g.beginPath(); g.roundRect(x, y, T, T, 8); g.fill();
+      g.fillStyle = '#FFFFFF'; g.font = `bold 46px ${FONT}`; g.textBaseline = 'middle';
+      g.fillText(word[i], x + T / 2, y + T / 2 + 2);
+    }
+  });
+  g.textBaseline = 'alphabetic'; g.fillStyle = '#4b4a5c'; g.font = `600 24px ${FONT}`;
+  g.fillText('finish it on the lockbox', w / 2, 282);
 }).tex;
 
 export function letter(text, uvText = null) {

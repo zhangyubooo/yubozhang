@@ -61,6 +61,12 @@ export class PhoneHUD {
     this.handP = portraitHand(mats, 0.88); this.handR = landscapeHand(mats, -1, 0.88); this.handL = landscapeHand(mats, 1, 0.88);
     this.phone.add(this.handP, this.handR, this.handL);
 
+    // a photo "pulled up" on the phone for reference (the Night Sight sky while you steer)
+    this.refC = document.createElement('canvas'); this.refC.width = 1024; this.refC.height = Math.round(1024 / SCREEN_ASPECT);
+    this.refTex = new THREE.CanvasTexture(this.refC); this.refTex.colorSpace = THREE.SRGBColorSpace;
+    this.refMat = new THREE.MeshBasicMaterial({ map: this.refTex, toneMapped: false });
+    this.refUrl = null; this.refWant = false; this.r = 0;
+
     this.t = 0; this.feedOn = false;
     this.sway = new THREE.Vector2(); this.walkT = 0; this.walkK = 0;
     this.lastYaw = null; this.lastPitch = 0;
@@ -70,6 +76,31 @@ export class PhoneHUD {
     this.rect = null;
   }
 
+  // show a photo on the phone (held up at the lower left), or null to put it away
+  setRef(url, caption = 'Night Sight') {
+    this.refWant = !!url;
+    if (!url || url === this.refUrl) return;
+    this.refUrl = url;
+    const img = new Image();
+    img.onload = () => {
+      const c = this.refC, g = c.getContext('2d'), w = c.width, h = c.height;
+      g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+      g.drawImage(img, 0, 0, w, h);
+      // Photos-style viewer chrome
+      const top = g.createLinearGradient(0, 0, 0, 90); top.addColorStop(0, 'rgba(0,0,0,.55)'); top.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = top; g.fillRect(0, 0, w, 90);
+      g.fillStyle = '#fff'; g.font = '500 30px "Google Sans", Roboto, sans-serif'; g.textBaseline = 'middle';
+      g.fillText('←', 34, 44);
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.roundRect(84, 22, 236, 44, 22); g.fill();
+      g.fillStyle = '#fff'; g.font = '500 24px "Google Sans", Roboto, sans-serif'; g.fillText('☾  ' + caption, 104, 45);
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.roundRect(w / 2 - 250, h - 70, 500, 46, 23); g.fill();
+      g.fillStyle = '#fff'; g.font = '500 22px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center';
+      g.fillText('Compare with the star map while you steer', w / 2, h - 47); g.textAlign = 'left';
+      this.refTex.needsUpdate = true;
+    };
+    img.src = url;
+  }
+
   resize() { this.cam.aspect = window.innerWidth / window.innerHeight; this.cam.updateProjectionMatrix(); }
 
   update(dt, active) {
@@ -77,6 +108,8 @@ export class PhoneHUD {
     const step = dt / 0.3;
     this.t = active ? Math.min(1, this.t + step) : Math.max(0, this.t - step);
     const k = ease(this.t);
+    this.r = this.refWant && this.refUrl ? Math.min(1, this.r + step) : Math.max(0, this.r - step);
+    const kr = ease(this.r);
 
     // follow-through: the lowered phone lags a little when you turn, and bobs as you walk
     const dir = E.camera.getWorldDirection(this._p);
@@ -89,7 +122,7 @@ export class PhoneHUD {
     this.sway.y += (THREE.MathUtils.clamp(-dp * 1.2, -0.03, 0.03) - this.sway.y) * f;
     this.walkK += ((E.walking ? 1 : 0) - this.walkK) * Math.min(1, dt * 6);
     this.walkT += dt * this.walkK;
-    const loose = 1 - k;
+    const loose = (1 - k) * (1 - kr);
 
     // poses
     const dL = 0.8;
@@ -98,18 +131,26 @@ export class PhoneHUD {
     low.y += (this.sway.y - Math.abs(Math.sin(this.walkT * 9.2)) * 0.006 * this.walkK) * loose * 2;
     const dH = Math.max(PH.h / (0.6 * 2 * TAN * A), PH.w / (0.52 * 2 * TAN));
     const high = new THREE.Vector3(0, -0.03 * dH * TAN, -dH);
-    this.phone.position.lerpVectors(low, high, k);
-    this.phone.quaternion.slerpQuaternions(this.qLow, this.qHigh, k);
+    // reference pose: sideways at the lower left, screen turned a little toward you
+    const dR = PH.h / (0.36 * 2 * TAN * A);
+    const refP = new THREE.Vector3(-0.58 * dR * TAN * A, -0.5 * dR * TAN, -dR);
+    this.qRef ??= new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0.16, Math.PI / 2 - 0.04));
+    const pose = low.clone().lerp(refP, kr), q = this.qLow.clone().slerp(this.qRef, kr);
+    this.phone.position.lerpVectors(pose, high, k);
+    this.phone.quaternion.slerpQuaternions(q, this.qHigh, k);
 
     // hands: one-handed when lowered, both hands on the ends when raised (they slide in from below)
-    this.handP.visible = this.t < 0.5;
-    const kk = ease(clamp01((this.t - 0.5) / 0.5));
-    this.handR.visible = this.handL.visible = this.t >= 0.5;
+    const up = Math.max(this.t, this.r);
+    this.handP.visible = up < 0.5;
+    const kk = ease(clamp01((up - 0.5) / 0.5));
+    this.handR.visible = this.handL.visible = up >= 0.5;
     this.handR.position.x = this.handL.position.x = -(1 - kk) * 0.2;
 
     // screen: live camera feed once raised, lock screen otherwise
     this.feedOn = this.t > 0.12;
-    this.feedMesh.visible = this.feedOn; this.lockMesh.visible = !this.feedOn;
+    const showRef = !this.feedOn && this.r > 0.12;
+    this.feedMesh.visible = this.feedOn || showRef; this.lockMesh.visible = !this.feedMesh.visible;
+    this.feedMesh.material = showRef ? this.refMat : this.feedMat;
     this.feedMat.color.setScalar(E.feedExposure());
     const m = new Date().getMinutes();
     if (m !== this.lastMinute) { this.lastMinute = m; this.lock.draw(); }

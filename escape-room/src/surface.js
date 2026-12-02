@@ -52,6 +52,15 @@ function drawHeight(w, h, fn) {
 }
 function field(w, h, f) { const H = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) H[y * w + x] = f(x / w, y / h, x, y); return H; }
 
+// just the felt fibre normal map (cached), for things built outside setupLook
+let _felt = null;
+export function feltNormal() {
+  if (_felt) return _felt;
+  const w = 256, a = makeNoise(128, 31), b = makeNoise(64, 37);
+  _felt = toNormal(field(w, w, (u, v) => a(u, v) * 0.6 + b(u, v) * 0.4), w, w, 1.4);
+  return _felt;
+}
+
 export function buildSurfaces() {
   const S = {};
   // terrazzo floor (same 2 m tile as the colour map): polished, with chips and sunken joints

@@ -694,61 +694,28 @@ export function setupLook(E) {
   ribbonOn(E.get('int_present_orange'), M.ribbonGold);
   for (let i = 1; i <= 4; i++) { const d = E.named[`int_present_decoy_0${i}`]; if (d) ribbonOn(d, pick([M.ribbonGold, M.ribbonRed, M.ribbonWhite])); }
 
-  // ---------- mailboxes: snow-white boxes, each lid in one of the kit's plaids ----------
-  {
-    const KINDS = ['red', 'green', 'navy'];
-    const bodies = [1, 2, 3].map((i) => E.named[`mailbox_0${i}_body`]).filter(Boolean);
-    const spans = bodies.map((b) => new THREE.Box3().setFromObject(b));
-    const white = new THREE.MeshPhysicalMaterial({ color: KIT.snow, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.15 });
-    const silver = std({ color: 0xD5DBDF, metalness: 0.6, roughness: 0.28 });
-    const navyM = std({ color: 0x202132, roughness: 0.45 });
-    const put = (o, mat) => o && o.traverse((m) => { if (!m.isMesh) return; m.material = m.userData.ownMat ? mat.clone() : mat; delete m.userData.baseEm; });
-    const lidMats = KINDS.map((k) => new THREE.MeshPhysicalMaterial({ map: rep(canvasTex(256, 256, (g, w, h) => plaid(g, w, h, ...PLAID[k], 2)).tex), roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.2 }));
-    bodies.forEach((b) => put(b, white));
-    [1, 2, 3].forEach((i, k) => { const lid = E.named[`int_mailbox_0${i}_lid`]; if (lid) { boxUV(lid, 0.45); put(lid, lidMats[k]); } });
-    // bands and flags: solid kit colour of whichever box they belong to
-    const solid = KINDS.map((k) => new THREE.Color(PLAID[k][0]));
-    const byBox = (o) => o && (o.updateWorldMatrix(true, true), o.traverse((m) => {
-      if (!m.isMesh) return;
-      const pos = m.geometry.attributes.position, col = new Float32Array(pos.count * 3), p = V();
-      for (let i = 0; i < pos.count; i++) {
-        p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-        let k = 0, best = Infinity; spans.forEach((sp, j) => { const d = Math.abs(p.x - (sp.min.x + sp.max.x) / 2); if (d < best) { best = d; k = j; } });
-        col[i * 3] = solid[k].r; col[i * 3 + 1] = solid[k].g; col[i * 3 + 2] = solid[k].b;
-      }
-      m.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      m.material = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.15 });
-    }));
-    byBox(E.named.dtl_mailbox_bands__enamelRed); byBox(E.named.dtl_mailbox_flags__enamelRed);
-    ['dtl_mailbox_slots__brass', 'dtl_mailbox_hinges__brass', 'dtl_mailbox_flagpoles__darkMetal'].forEach((n) => put(E.named[n], silver));
-    [1, 2, 3].forEach((i) => put(E.named[`int_mailbox_0${i}_lid__brass_handle`], silver));
-    put(E.named.dtl_mailbox_plinths__darkMetal, navyM); put(E.named.dtl_mailbox_slot_holes__black, navyM);
+  // mailboxes: built as felt mailboxes in mailbox.js (game.buildMail)
 
-    // emblem plate on each front
-    const MAIL_EMBLEM_URL = null; // optional: path to the team's own artwork, e.g. 'assets/mail_emblem.png'
-    const plates = bodies.map((body, k) => {
-      const b = spans[k], c = b.getCenter(V());
-      const tex = canvasTex(512, 384, (g, w, h) => {
-        g.fillStyle = KIT.snow; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 44); g.fill();
-        g.save(); g.beginPath(); g.roundRect(44, 52, w - 88, 92, 46); g.clip(); g.translate(44, 52); plaid(g, w - 88, 92, ...PLAID[KINDS[k]], 1); g.restore();
-        g.fillStyle = KIT.snow; g.font = '700 56px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(String(k + 1), w / 2, 100);
-        g.fillStyle = KIT.navy; g.font = '700 54px "Google Sans", Roboto, sans-serif';
-        g.fillText('Letters to Santa', w / 2, 228);
-        g.fillStyle = '#4b4a5c'; g.font = '500 32px "Google Sans", Roboto, sans-serif';
-        g.fillText('North Pole Mail  ·  Box ' + (k + 1) + ' of 3', w / 2, 290);
-      }).tex;
-      const mat = std({ map: tex, roughness: 0.35 });
-      add(mesh(new THREE.PlaneGeometry(0.56, 0.36), mat, c.x, 1.06, b.max.z + 0.004));
-      return mat;
-    });
-    if (MAIL_EMBLEM_URL) new THREE.TextureLoader().load(MAIL_EMBLEM_URL, (t) => { t.colorSpace = THREE.SRGBColorSpace; plates.forEach((m) => { m.map = t; m.needsUpdate = true; }); });
-  }
-
-  // keypad glow (front face of the keypad)
+  // word-lock face: five letter tiles on the lockbox (empty until solved, then the word in green)
+  let wordFace = null;
   { const kp = new THREE.Box3().setFromObject(E.get('int_keypad'));
-    const keys = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#111'; g.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { g.fillStyle = '#9be7a9'; g.fillRect(14 + c * 36, 10 + r * 29, 28, 22); } }).tex;
-    add(mesh(new THREE.PlaneGeometry((kp.max.x - kp.min.x) * 0.9, (kp.max.y - kp.min.y) * 0.9), new THREE.MeshBasicMaterial({ map: keys, toneMapped: false, color: new THREE.Color(1.4, 1.4, 1.4) }), (kp.min.x + kp.max.x) / 2, (kp.min.y + kp.max.y) / 2, kp.max.z + 0.002));
+    const face = canvasTex(256, 128, () => {});
+    const draw = (word) => {
+      const c = face.tex.image, g = c.getContext('2d'), w = c.width, h = c.height;
+      g.fillStyle = KIT.navy; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#d5dbdf'; g.font = '700 16px "Google Sans", Roboto, sans-serif'; g.textAlign = 'center';
+      g.fillText(word ? 'OPEN' : 'WORD LOCK', w / 2, 26);
+      for (let i = 0; i < 5; i++) {
+        const x = 14 + i * 47, y = 40;
+        g.fillStyle = word ? KIT.green : '#2E2F45'; g.beginPath(); g.roundRect(x, y, 40, 56, 6); g.fill();
+        if (!word) { g.strokeStyle = '#6b6d85'; g.lineWidth = 2; g.stroke(); }
+        g.fillStyle = word ? '#fff' : '#6b6d85'; g.font = '700 32px "Google Sans", Roboto, sans-serif'; g.textBaseline = 'middle';
+        g.fillText(word ? word[i] : '_', x + 20, y + 30); g.textBaseline = 'alphabetic';
+      }
+      face.tex.needsUpdate = true;
+    };
+    draw(null); wordFace = draw;
+    add(mesh(new THREE.PlaneGeometry((kp.max.x - kp.min.x) * 0.92, (kp.max.y - kp.min.y) * 0.9), new THREE.MeshBasicMaterial({ map: face.tex, toneMapped: false, color: new THREE.Color(1.25, 1.25, 1.25) }), (kp.min.x + kp.max.x) / 2, (kp.min.y + kp.max.y) / 2, kp.max.z + 0.002));
   }
   // purple lens on the flashlight
   { const f = E.get('int_uv_flashlight'); const fb = new THREE.Box3().setFromObject(f);
@@ -900,6 +867,7 @@ export function setupLook(E) {
   let tw = 0, t = 0;
   const tmpC = new THREE.Color();
   return {
+    wordFace: (w) => wordFace?.(w),
     update(dt, zone) {
       t += dt;
       const target = { room1: zone === 'room2' ? 0.04 : zone === 'exit' ? 0.35 : 1, room2: 1, exit: zone === 'exit' || (E.game?.step ?? 0) >= 7 ? 1 : zone === 'room2' ? 0 : 0.3 };

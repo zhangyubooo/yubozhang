@@ -2,8 +2,21 @@
 import * as THREE from 'three';
 import * as TX from './textures.js';
 import { Character, LOOKS, renderSamFrames } from './sam.js';
+import { feltMailbox } from './mailbox.js';
 
-const CODE = '3817';
+// optional: path to the team's own artwork for the mailbox doors, e.g. 'assets/mail_emblem.png'
+const MAIL_EMBLEM_URL = null;
+
+// The lockbox is a 5-letter word lock (a Wordle-style game). Sam already played two guesses — they're
+// printed on the rare present's tag, which you only get clearly with Magic Capture. Answer: MAGIC.
+const WORD = 'MAGIC';
+const SAM_GUESSES = ['PIXEL', 'GAMES'];
+export function scoreWord(guess, answer = WORD) { // 'g' right spot, 'y' wrong spot, 'b' not in word (handles repeats)
+  const res = Array(5).fill('b'), used = Array(5).fill(false);
+  for (let i = 0; i < 5; i++) if (guess[i] === answer[i]) { res[i] = 'g'; used[i] = true; }
+  for (let i = 0; i < 5; i++) if (res[i] !== 'g') { const j = [...answer].findIndex((c, k) => !used[k] && c === guess[i]); if (j >= 0) { res[i] = 'y'; used[j] = true; } }
+  return res;
+}
 const MEETING = { day: 24, hour: 11, pm: true };
 const COURSE = ['right', 'up', 'left', 'down'];
 const ARROW = { up: '↑', right: '→', down: '↓', left: '←' };
@@ -22,7 +35,7 @@ const HINTS = {
   1: 'Right-click to raise your Pixel, then left-click to take a photo of me!',
   2: 'Normal photos are too slow for that spinning present. Press 2 for Magic Capture and keep it in frame while it records.',
   3: "I've been rushing around all day… I think I left bits of myself among the felt plants in the front-left corner. Photograph every one!",
-  4: 'Your Magic Capture photo has a code on the tag (G opens Photos). Try it on the lockbox, then shine the UV light (F) on the letters.',
+  4: "The tag in your Magic Capture photo shows my two guesses at the word lock (G opens Photos). Green = right spot, pink = wrong spot, navy = not in it. And here's a nudge: the word is how you caught my present!",
   5: "Santa's notes give the date and his last stop. Add the hour he needs to get back.",
   6: 'Face the star map, look up with Night Sight (3), and compare how each constellation is turned.',
   7: 'Press 4 for Selfie and get Santa and the elves behind you!',
@@ -111,8 +124,8 @@ export class Game {
     const oldTag = E.get('int_present_tag'); if (oldTag) oldTag.visible = false;
     // our own tag plane with a readable code, on the present's front (+z) face
     const half = E.worldBox(E.get('int_present_orange')).getSize(new THREE.Vector3()).z / 2;
-    this.tag = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), new THREE.MeshStandardMaterial({ map: TX.tag(CODE), roughness: 0.6 }));
-    this.tag.position.set(0, 0, half + 0.006);
+    this.tag = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), new THREE.MeshStandardMaterial({ map: TX.wordTag(SAM_GUESSES.map((w) => ({ word: w, marks: scoreWord(w) }))), roughness: 0.6 }));
+    this.tag.position.set(0, 0, half + 0.024); // in front of the ribbon
     this.present.add(this.tag);
     E.addOccluder(this.tag);
     this.beltItems = [this.present];
@@ -156,13 +169,22 @@ export class Game {
       E.addClickable(m, 'Read letter', () => this.ui.letter(m.userData.revealed ? tx.uvUrl : tx.normalUrl));
       return m;
     });
+    // felt mailboxes replace the modelled boxes (same footprint); each in one kit colour
+    const KITC = [[0xFB877E, 0xFFA2A3], [0x63A177, 0x8FC7A3], [0x202132, 0x3A3C55]];
     this.mailboxes = [1, 2, 3].map((i) => {
-      const lid = E.get(`int_mailbox_0${i}_lid`);
-      const g = E.pivotize(lid, E.markerPos(`pivot_mailbox_0${i}_lid`));
-      const mb = { g, open: false, lid };
-      E.addClickable(lid, 'Open mailbox', () => this.openMailbox(i - 1));
+      const body = E.get(`mailbox_0${i}_body`), lid = E.get(`int_mailbox_0${i}_lid`);
+      const b = E.worldBox(body);
+      [body, lid, ...E.partsOf(lid)].forEach((o) => { if (o) o.visible = false; });
+      const fm = feltMailbox({ x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, front: b.max.z, length: b.max.z - b.min.z,
+        accent: KITC[i - 1][0], accentLight: KITC[i - 1][1], number: i, emblem: MAIL_EMBLEM_URL });
+      fm.door.name = `felt_mailbox_0${i}_door`;
+      E.scene.add(fm.root);
+      const mb = { g: fm.doorPivot, open: false, lid: fm.door, mouth: fm.mouth, flag: fm.flag };
+      E.addClickable(fm.door, 'Open mailbox', () => this.openMailbox(i - 1));
       return mb;
     });
+    ['dtl_mailbox_letters__paperCream', 'dtl_mailbox_inner__feltCoral', 'dtl_mailbox_bands__enamelRed', 'dtl_mailbox_flags__enamelRed', 'dtl_mailbox_flagpoles__darkMetal',
+     'dtl_mailbox_slot_holes__black', 'dtl_mailbox_slots__brass', 'dtl_mailbox_plinths__darkMetal', 'dtl_mailbox_hinges__brass'].forEach((n) => { const o = E.named?.[n] || E.get(n); if (o) o.visible = false; });
   }
 
   buildLockbox() {
@@ -171,20 +193,28 @@ export class Game {
     this.lockLid = E.pivotize(lid, E.markerPos('pivot_lockbox_lid'));
     this.lockOpen = false;
     const pad = E.get('int_keypad');
+    this.lockTries = [];
     const tryOpen = () => {
       if (this.lockOpen) return;
-      this.ui.keypad((code) => {
-        if (code === CODE) {
+      this.ui.wordLock({
+        given: SAM_GUESSES.length, tries: this.lockTries, score: scoreWord,
+        onSolve: () => {
           this.lockOpen = true;
+          E.look?.wordFace?.(WORD);
           this.anim(0.8, (t) => { this.lockLid.rotation.x = -1.3 * t; });
-          this.ui.toast('Click! The lockbox opens.');
+          this.ui.toast('MAGIC! The lockbox clicks open.');
           E.addClickable(E.get('int_uv_flashlight'), 'Take UV flashlight', () => this.takeFlashlight());
           this.progress();
-        } else this.ui.toast('Wrong code. Maybe a photo you took has the number?');
+        },
+        onOut: () => {
+          this.lockTries = [];
+          this.ui.toast('Out of tries — the lock resets. Check the tag in your Magic Capture photo (G).');
+          this.samSay?.("Ooh, close! The tag shows my two guesses. And think: how did you catch that present?");
+        },
       });
     };
-    E.addClickable(pad, 'Enter code', tryOpen);
-    E.addClickable(lid, 'Locked — enter code', tryOpen);
+    E.addClickable(pad, 'Word lock', tryOpen);
+    E.addClickable(lid, 'Locked — solve the word lock', tryOpen);
   }
 
   buildCalendar() {
@@ -416,6 +446,7 @@ export class Game {
     if (this.step === 6 && E.zone() === 'room2' && sees(this.starTarget, { los: false, force: true, maxDist: 6, margin: 0.9 })) {
       if (mode === 'night') {
         label = 'Night sky';
+        this.starsPhoto = url; // pulled up on the phone at the console
         if (!this.starsCaptured) { this.starsCaptured = true; ui.toast('Night Sight: the constellations are crystal clear. Compare them with the star map.'); this.progress(); }
       } else ui.notify('Proactive Assistance', "It's too dark to see the stars. Try <b>Night Sight</b> (press 3).");
     }
@@ -515,8 +546,9 @@ export class Game {
     if (mb.open) return;
     mb.open = true;
     this.E.removeClickable(mb.lid);
-    this.anim(0.6, (t) => { mb.g.rotation.x = -1.3 * t; });
-    const start = this.E.worldCenter(mb.lid);
+    this.anim(0.6, (t) => { mb.g.rotation.x = 1.2 * Math.sin(t * Math.PI / 2); }); // the door drops forward
+    this.anim(0.9, (t) => { mb.flag.rotation.x = Math.sin(t * Math.PI * 3) * 0.25 * (1 - t); });  // the flag wobbles
+    const start = mb.mouth;
     [i * 2, i * 2 + 1].forEach((j, k) => {
       const m = this.letterMeshes[j];
       m.visible = true;
@@ -703,6 +735,13 @@ export class Game {
     for (const m of this.billboards) m.rotation.y = Math.atan2(cam.position.x - m.position.x, cam.position.z - m.position.z);
     for (const c of this.chars) c.update(dt, cam);
     this.updateSelfie(dt);
+    // at the sleigh console: hold the Night Sight photo up on the phone while steering
+    if (this.E.hud) {
+      this.consolePos ??= this.E.worldCenter(this.E.get('console_base'));
+      const near = this.step === 6 && this.starsPhoto && this.E.zone() === 'room2' && Math.hypot(cam.position.x - this.consolePos.x, cam.position.z - this.consolePos.z) < 2.4;
+      this.E.hud.setRef(near ? this.starsPhoto : null);
+      if (near && !this.refTold) { this.refTold = true; this.ui.notify('Proactive Assistance', 'Your Night Sight photo is up on your phone — compare each constellation with the star map while you steer.'); }
+    }
     // once you're inside the sky room, its door swings shut behind you (Sam heads off to the landing spot)
     if (this.step === 6 && !this.room2Closed && cam.position.z < -9.6 && this.E.zone() === 'room2') {
       this.room2Closed = true;

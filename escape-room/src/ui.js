@@ -133,6 +133,7 @@ export class UI {
   }
   closeModal() {
     if (this._interval) { clearInterval(this._interval); this._interval = null; }
+    if (this._kh) { window.removeEventListener('keydown', this._kh, true); this._kh = null; }
     $('modal').classList.add('hidden');
     $('modalBox').innerHTML = '';
     this.modalOpen = false;
@@ -220,6 +221,68 @@ export class UI {
       disp.textContent = code;
     });
     box.querySelector('#kpClose').onclick = () => this.closeModal();
+  }
+
+  // Word lock (Wordle-style): Sam's guesses use the first rows (hidden here; they're on the tag photo),
+  // the player has the rest. tries = this game's guesses so far (kept between openings).
+  wordLock({ given, tries, score, onSolve, onOut }) {
+    const ROWS = 6, KB = ['QWERTYUIOP', 'ASDFGHJKL', '⏎ZXCVBNM⌫'];
+    const box = this.openModal(`
+      <div class="card-app">LOCKBOX · WORD LOCK</div>
+      <div class="wl-sub">Guess the 5-letter word. Sam used ${given} of ${ROWS} tries — his guesses are on the tag of the rare present.</div>
+      <div class="wl-grid" id="wlGrid"></div>
+      <div class="wl-legend"><span class="wl-g">A</span> right spot <span class="wl-y">A</span> wrong spot <span class="wl-b">A</span> not in the word</div>
+      <div class="wl-kb" id="wlKb">${KB.map((r) => `<div>${[...r].map((k) => `<button data-k="${k}"${k === '⏎' || k === '⌫' ? ' class="wide"' : ''}>${k === '⏎' ? 'Enter' : k}</button>`).join('')}</div>`).join('')}</div>
+      <div class="card-actions"><button id="wlClose">Close</button></div>`);
+    const grid = box.querySelector('#wlGrid');
+    let cur = '', busy = false;
+    const best = {};
+    const rank = { b: 0, y: 1, g: 2 };
+    const paint = (reveal = -1) => {
+      let html = '';
+      for (let r = 0; r < ROWS; r++) {
+        if (r < given) { html += `<div class="wl-row used">${'<span class="wl-tile used">·</span>'.repeat(5)}</div>`; continue; }
+        const t = tries[r - given];
+        const word = t ? t.word : r - given === tries.length ? cur : '';
+        html += '<div class="wl-row">';
+        for (let i = 0; i < 5; i++) {
+          const m = t ? t.marks[i] : '';
+          const flip = t && r - given === reveal ? ` style="animation-delay:${i * 0.16}s" data-flip="1"` : '';
+          html += `<span class="wl-tile${m ? ' wl-' + m : ''}${word[i] && !m ? ' typed' : ''}"${flip}>${word[i] || ''}</span>`;
+        }
+        html += '</div>';
+      }
+      grid.innerHTML = html;
+      tries.forEach((t) => [...t.word].forEach((c, i) => { if ((rank[t.marks[i]] ?? -1) > (rank[best[c]] ?? -1)) best[c] = t.marks[i]; }));
+      box.querySelectorAll('#wlKb button').forEach((b) => { const k = b.dataset.k; b.className = (k === '⏎' || k === '⌫' ? 'wide ' : '') + (best[k] ? 'wl-' + best[k] : ''); });
+    };
+    const press = (k) => {
+      if (busy) return;
+      if (k === '⌫') cur = cur.slice(0, -1);
+      else if (k === '⏎') {
+        if (cur.length < 5) { grid.classList.remove('shake'); void grid.offsetWidth; grid.classList.add('shake'); return; }
+        const marks = score(cur); tries.push({ word: cur, marks }); cur = ''; busy = true;
+        paint(tries.length - 1 + given);
+        const solved = marks.every((m) => m === 'g');
+        setTimeout(() => {
+          busy = false;
+          if (solved) { this.closeModal(); onSolve(); }
+          else if (given + tries.length >= ROWS) { this.closeModal(); onOut(); }
+        }, solved ? 1300 : 900);
+        return;
+      } else if (/^[A-Z]$/.test(k) && cur.length < 5) cur += k;
+      paint();
+    };
+    box.querySelectorAll('#wlKb button').forEach((b) => { b.onclick = () => press(b.dataset.k); });
+    this._kh = (e) => {
+      const k = e.key === 'Enter' ? '⏎' : e.key === 'Backspace' ? '⌫' : e.key.length === 1 ? e.key.toUpperCase() : null;
+      if (k === null && e.key !== 'Escape') return;
+      if (e.key === 'Escape') { this.closeModal(); e.preventDefault(); return; }
+      e.stopPropagation(); e.preventDefault(); press(k);
+    };
+    window.addEventListener('keydown', this._kh, true);
+    box.querySelector('#wlClose').onclick = () => this.closeModal();
+    paint();
   }
 
   letter(url) {
