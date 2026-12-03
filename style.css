@@ -358,9 +358,11 @@ a { color: inherit; }
   left: var(--gutter);
   right: var(--gutter);
   bottom: var(--s-5);
-  margin: 0 auto;
-  max-width: 52ch;
   text-align: center;
+  /* No max-width: on a full-size screen each line of the caption stays on one line.
+     Only when the window is too narrow for that (a phone, a small window) does the
+     sentence wrap — and then balance splits it into two even lines. */
+  text-wrap: balance;
 }
 
 .work__title {
