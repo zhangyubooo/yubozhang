@@ -236,8 +236,8 @@ a { color: inherit; }
    3. scroll-snap-type: y mandatory — whenever scrolling stops, the browser must line
       up a page's top edge with the screen's top edge. "mandatory" means it is never
       allowed to rest anywhere else.
-   4. scroll-snap-stop: always — a hard trackpad flick may not fly past a page; it stops
-      at the very next one. That is the "one swipe, one page" rule.
+   4. How fast a page turns is not set here: scroll-snap has no duration property. The
+      speed comes from the trackpad's momentum and the browser's own easing.
 
    Why a container rather than the window: on a phone the address bar shrinks while
    the window scrolls, so the screen height changes mid-scroll and the snap points
@@ -273,7 +273,11 @@ a { color: inherit; }
                                     text taller than the screen, it can still be read — the
                                     browser lets you scroll inside a page taller than the screen */
   scroll-snap-align: start;
-  scroll-snap-stop: always;
+  /* No scroll-snap-stop: always. It made a flick stop dead at the next page, which
+     felt abrupt. Without it the trackpad's own momentum carries the page and the
+     browser eases it onto the nearest page edge — a slower, softer turn in which the
+     two pages are both on screen for a moment. This is exactly how the reference does
+     it. The cost: a very hard flick can carry past one page into the next. */
 }
 
 
@@ -307,8 +311,7 @@ a { color: inherit; }
 /* ⑥ SELECTED WORK (home page) --------------------------------
    Three full screens below the intro, scrolled through one at a time.
    The unit of this page is the screen, not the scroll position — so these use
-   exactly the same height rule as .intro, and script.js (①b) turns them like pages:
-   one gesture, one screen, never anything in between.
+   exactly the same height rule as .intro, and the deck (⑤b) turns them like pages.
    ------------------------------------------------------------ */
 .work {
   /* Height comes from ⑤b (.deck [data-page]). Everything inside is placed on top of
