@@ -138,17 +138,20 @@ function strokeOutline(path, lw, res = 0.0007) {
 }
 // rounded sans-serif M, patchwork: each of its four strokes is its own felt piece in a kit colour,
 // sewn on in layers (diagonals over the stems), each stitched round; one smooth white felt backing behind.
-const KIT_M = [0xFB877E, 0x202132, 0x63A177, 0xFFA2A3]; // Pastel Red, Obsidian Navy, Soft Green, red stripe
+const R = 0xFB877E, N = 0x202132, G = 0x63A177, P = 0xFFA2A3; // Pastel Red, Obsidian Navy, Soft Green, red-stripe pink
+// colours per box along the stroke order (left stem, left diagonal, right diagonal, right stem);
+// red and pink never touch, so neighbouring pieces always contrast
+const M_COLOURS = [[R, N, P, G], [G, R, N, P], [N, P, G, R]];
 function feltM(size, colours, backing, thread) {
   const g = new THREE.Group(), w = size / 2, h = size * 0.38, t = size * 0.2, sx = w - t / 2;
   const P = [new THREE.Vector2(-sx, -h), new THREE.Vector2(-sx, h), new THREE.Vector2(0, -h * 0.12), new THREE.Vector2(sx, h), new THREE.Vector2(sx, -h)];
   const back = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(strokeOutline(P, t + 0.024)), { depth: 0.004, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.003, bevelSegments: 2 }), backing);
   g.add(back);
-  const pieces = [[P[0], P[1], 0], [P[4], P[3], 0], [P[1], P[2], 1], [P[2], P[3], 1]]; // left stem, right stem, then the two diagonals on top
-  const colourOf = [0, 3, 1, 2]; // which colour each piece takes (left stem, right stem, left diag, right diag)
-  pieces.forEach(([a, b, layer], k) => {
-    const z = 0.006 + layer * 0.006;
-    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(strokeOutline([a, b], t)), { depth: 0.009, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.0045, bevelSegments: 4 }), colours[colourOf[k]]);
+  // [from, to, layer, colour index]: stems at the bottom, each diagonal on its own layer so nothing overlaps flush
+  const pieces = [[P[0], P[1], 0, 0], [P[4], P[3], 0, 3], [P[1], P[2], 1, 1], [P[2], P[3], 2, 2]];
+  pieces.forEach(([a, b, layer, ci]) => {
+    const z = 0.006 + layer * 0.0065;
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(strokeOutline([a, b], t)), { depth: 0.009, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.0045, bevelSegments: 4 }), colours[ci]);
     m.position.z = z; g.add(m);
     g.add(polyStitches(strokeOutline([a, b], t - 0.017).map((p) => new THREE.Vector3(p.x, p.y, z + 0.0195)), thread));
   });
@@ -208,7 +211,7 @@ export function feltMailbox({ x, z, front, accent, accentLight, number, width = 
     const em = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.9 })); em.position.z = 0.006; ap.add(em);
     new THREE.TextureLoader().load(emblem, (t) => { t.colorSpace = THREE.SRGBColorSpace; em.material.map = t; em.material.needsUpdate = true; });
   } else {
-    const rot = (number - 1) % 4, cols = KIT_M.map((_, k) => felt(KIT_M[(k + rot) % 4], 5));
+    const cols = M_COLOURS[(number - 1) % 3].map((c) => felt(c, 5));
     ap.add(feltM(width * 0.5, cols, white, thread));
   }
 
