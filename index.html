@@ -8,7 +8,7 @@
   <link rel="canonical" href="https://zhangyubooo.github.io/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <!-- No Ask Yubo chat on the home page: the full screens stay clean. Every other page loads it. -->
 </head>
@@ -41,34 +41,15 @@
 
   <!-- ========== Screen one: introduction ========== -->
   <section class="intro" id="intro" data-page>
-    <!-- The real page heading. Visually hidden, but search engines and screen
-         readers get it — a greeting alone says nothing about whose page this is. -->
-    <h1 class="visually-hidden">
-      Yubo Zhang — designer working across interfaces, products, and
-      environments at Carnegie Mellon University
+    <!-- The page heading, now visible. The same words as the LinkedIn headline, so the
+         site and the profile introduce Yubo the same way. One sentence per line:
+         who and what, then the field, then where. Layered by tone, not by size. -->
+    <h1 class="intro__title">
+      <span>Yubo Zhang, Experience Designer.</span>
+      <span>Interactive installations &amp; creative technology.</span>
+      <span>Carnegie Mellon Design, Pittsburgh.</span>
     </h1>
 
-    <p class="intro__greeting" aria-hidden="true">你好</p>
-
-    <div class="intro__text">
-      <p>I'm Yubo, from Harbin, China, and now based in Pittsburgh. I design
-        experiences across interfaces, physical products, and environments. I'm
-        interested in how technology can connect these different scales of
-        interaction and make the way people engage with products, spaces, and
-        systems more intuitive and meaningful. Currently, I'm studying Design
-        &amp; PM at Carnegie Mellon University.</p>
-      <p>I believe great products are built at the intersection of user needs,
-        technological possibilities, and market opportunities. Design is the
-        bridge that brings them together.</p>
-      <p>I'm passionate about emerging technologies and drawn to projects that
-        bring technology and creativity together to unlock new possibilities.</p>
-    </div>
-
-    <!--
-      Scroll cue. A first screen with nothing else on it has a cost: the user cannot
-      tell there is more below. This arrow fixes that, and is also an anchor link.
-    -->
-    <a class="intro__cue" href="#selected-1" aria-label="Scroll to selected work">↓</a>
   </section>
 
     <!-- ========== Screens two to four: selected work ==========
@@ -89,8 +70,7 @@
   <section class="selected" aria-labelledby="selected-heading">
     <h2 class="visually-hidden" id="selected-heading">Selected work</h2>
 
-    <!-- ▼▼▼ Add or reorder selected work below. Keep ids selected-1, -2, -3 in order:
-             the scroll cue on the intro screen points at #selected-1. ▼▼▼ -->
+    <!-- ▼▼▼ Add or reorder selected work below. Keep ids selected-1, -2, -3 in order. ▼▼▼ -->
 
     <article class="work" id="selected-1" data-page>
       <div class="work__media" style="--work-bg: #efefef">
@@ -99,8 +79,8 @@
       <div class="work__caption">
         <h3 class="work__title">Hybrid Exhibition: Napier</h3>
         <p class="work__desc">
-          Rebuilding a 17th-century calculating instrument as something you can pick up and operate.<br>
-          Exhibition design · Posner Center · 2026
+          Rebuilding a 17th-century calculating instrument as something you can pick up and operate.
+          <span class="work__meta">Exhibition design · Posner Center · 2026</span>
         </p>
       </div>
     </article>
@@ -112,8 +92,8 @@
       <div class="work__caption">
         <h3 class="work__title">Meshwork: Afterstep</h3>
         <p class="work__desc">
-          A commissioned installation in woven optical fiber, lit by what moves through the room.<br>
-          Installation · Meshwork Festival · 2027
+          A commissioned installation in woven optical fiber, lit by what moves through the room.
+          <span class="work__meta">Installation · Meshwork Festival · 2027</span>
         </p>
       </div>
     </article>
@@ -125,8 +105,8 @@
       <div class="work__caption">
         <h3 class="work__title">Optical Fiber Toolkit</h3>
         <p class="work__desc">
-          An independent study building the tools for weaving with light — the loom as much as the cloth.<br>
-          Independent study · Carnegie Mellon · 2026–
+          An independent study building the tools for weaving with light — the loom as much as the cloth.
+          <span class="work__meta">Independent study · Carnegie Mellon · 2026–</span>
         </p>
       </div>
     </article>

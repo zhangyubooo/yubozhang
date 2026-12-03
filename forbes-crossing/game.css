@@ -1,7 +1,7 @@
 /* ============================================================
    Forbes Crossing — game.css
 
-   Deliberately the same language as the main site's style.css: Inter, black, white,
+   Deliberately the same language as the main site's style.css: Geist, black, white,
    grey, one accent. The game is part of the portfolio, not a world of its own.
    ============================================================ */
 
@@ -11,7 +11,7 @@
   --c-muted:  #666666;
   --c-line:   #e5e5e5;
   --c-accent: #c8102e;          /* The only accent colour. CMU red */
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

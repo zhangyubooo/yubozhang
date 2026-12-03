@@ -6,7 +6,7 @@
    Design notes
    - Screenshots are stills from my demo recording, cropped to the window.
    - The terminal block shows real output, so it is set in a monospace
-     font, the one place on the site that isn't Inter.
+     font — Geist Mono, the same mono the site uses for its metadata.
    - Same palette as the rest of the site: the light-grey fill already
      used for chat bubbles, black text, grey for the app's own prompts.
      No rounded corners, no shadow, no colour.
@@ -16,7 +16,7 @@
   margin-top: var(--s-4);
   padding: var(--s-4);
   background: var(--c-fill);
-  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--t-xs);
   line-height: 1.6;
   color: var(--c-text);

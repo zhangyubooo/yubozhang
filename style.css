@@ -25,7 +25,13 @@
  
   /* Type — one grotesk for the entire site. What follows is the fallback stack, so the system font stands in if it fails to load.
      Hierarchy comes from weight (400/500/600) and size, not from swapping typefaces — that is how the reference does it too. */
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  /* Type: one family, two cuts. Geist (by Vercel) for everything you read; Geist Mono,
+     its monospaced twin, only for metadata — tags, years, labels, the footer. Same
+     designer, same proportions, so they sit together as one voice, and the mono lines
+     read like the spec sheet of a piece of creative technology. Both from Google Fonts.
+     The rest of each list is the fallback if the web font fails to load. */
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
  
   /* Sizes — five steps, enough and restrained. rem is relative to the root size, so it follows when the user enlarges text */
   --t-xs:      0.8125rem;  /* 13px  project tags */
@@ -33,7 +39,7 @@
   --t-base:    1.0625rem;  /* 17px  body text */
   --t-lg:      1.375rem;   /* 22px  project titles */
   --t-xl:      1.75rem;    /* 28px  section headings, bold */
-  --t-display: clamp(1.75rem, 2.6vw, 2.5rem);  /* 28→40px the "Hello!", scales continuously with the window */
+  --t-display: clamp(1.75rem, 2.6vw, 2.5rem);  /* 28→40px large headings, scale continuously with the window */
  
   /* Spacing — a modular scale built on 4px. Only these values are used, so no stray numbers like 37px */
   --s-1: 0.25rem;   /*   4 */
@@ -77,18 +83,12 @@ img, video {
 html {
   scroll-behavior: smooth;
   scroll-padding-top: var(--s-6);
-  /* The full-screen snapping is handled by script.js instead.
-     CSS scroll-snap: mandatory throws the user back to the previous snap point whenever
-     "the last screen is shorter than the viewport" — here, scrolling to the email line bounced you back to the top of the projects. */
+  /* scroll-padding-top: on the other pages, a fixed nav never covers the heading an
+     anchor link jumps to. The home page's full-screen snapping is in ⑤b (.deck). */
 }
 
-/* scroll-padding-top above exists so a fixed nav never covers the heading an anchor jumps to.
-   A full screen has no heading at its very top, so for those the offset is wrong: it leaves a
-   strip of the previous screen showing. The pager in script.js scrolls to exact positions and
-   never uses this, but with JavaScript off (or "reduce motion" on) the ↓ cue is an ordinary
-   anchor again, and this keeps it landing exactly on a screen edge. */
-/* (Removed: a negative scroll-margin-top on [data-page]. scroll-snap uses scroll-margin
-   too, so it would have shifted every snap point 64px off the edge of the screen.) */
+/* No scroll-margin on [data-page]: scroll-snap reads scroll-margin too, and any offset
+   there would move every snap point off the edge of the screen. */
  
 body {
   background: var(--c-bg);
@@ -259,7 +259,7 @@ a { color: inherit; }
   overflow-y: auto;
   overscroll-behavior-y: none;   /* no rubber-band bounce past the first or last page */
   scroll-snap-type: y mandatory;
-  scroll-behavior: smooth;       /* for the ↓ cue and the name in the nav */
+  scroll-behavior: smooth;       /* for the name in the nav, which jumps back to #intro */
 }
 
 /* A scroll container with tabindex="-1" so it can take keyboard focus (script.js gives
@@ -279,57 +279,29 @@ a { color: inherit; }
 
 /* ⑤ INTRO ----------------------------------------------------*/
 .intro {
-  /* Both lines are written: old browsers that don't know svh take the first, new ones override with the second.
-     svh = small viewport height — always the height with the mobile address bar expanded,
-     which guarantees the content is never cut off by that bar. min-height rather than height,
-     so nothing gets clipped when the window is very short or the user enlarges the text. */
-  min-height: 100vh;
-  min-height: 100svh;
- 
-  /* Three-row grid: auto = the greeting sits at the top at its own content height;
-     1fr  = this middle row swallows all the remaining height, with the body text centred in it;
-     the arrow at the bottom is absolutely positioned and takes no row of its own.
-     grid rather than flex, because "one pinned to the top, one centred" is not something
-     flex's justify-content can do — it only aligns the whole group, with no per-item control. */
+  /* Height comes from ⑤b (.deck [data-page]). One block of large type, left-aligned
+     and centred top-to-bottom — the opening screen of the deck is a title page. */
   display: grid;
-  grid-template-rows: auto 1fr;
-  justify-items: center;
-  padding: clamp(1.25rem, 3vh, 2.25rem) var(--gutter) var(--s-7);
-  position: relative;
+  align-content: center;
+  padding: var(--s-6) var(--gutter);
 }
- 
-.intro__greeting {
-  font-size: var(--t-display);
-  font-weight: 600;
-  letter-spacing: -0.03em;   /* large type has to have its tracking tightened, or the letters drift apart */
-  line-height: 1.05;
-  text-align: center;
+
+.intro__title {
+  font-size: clamp(1.875rem, 3.5vw, 4.5rem);   /* 30px on a phone → 72px on a very wide screen, scaling with the window.
+                                                 3.5vw is sized so the longest sentence still fits on one line on a laptop */
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.025em;   /* large type needs its tracking tightened, or the letters drift apart.
+                                 Geist is already drawn tighter than Inter, so it needs less of it */
+  text-wrap: balance;         /* on a phone, where a sentence must wrap, split it into two even lines
+                                 instead of one long line and a single orphaned word */
 }
+
+/* Each sentence starts its own line. The first is black; the other two are grey,
+   so the eye reads "who" first and the rest as detail. */
+.intro__title span { display: block; }
+.intro__title span + span { color: var(--c-muted); }
  
-.intro__text {
-  align-self: center;   /* vertically centred inside the 1fr row */
-  max-width: 58ch;      /* ch = the width of "0" in the current font. 55–70ch is the accepted ideal measure */
-  font-size: clamp(1rem, 1.15vw, 1.25rem);
-}
- 
-.intro__text p + p { margin-top: var(--s-4); }
- 
-/* Scroll cue: the intro screen is otherwise empty, so users need to know there is more below */
-.intro__cue {
-  position: absolute;
-  bottom: var(--s-5);
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: var(--t-lg);
-  color: var(--c-muted);
-  text-decoration: none;
-  animation: cue-bob 2.4s ease-in-out infinite;
-}
- 
-@keyframes cue-bob {
-  0%, 100% { transform: translate(-50%, 0); }
-  50%      { transform: translate(-50%, 8px); }
-}
  
  
 /* ⑥ SELECTED WORK (home page) --------------------------------
@@ -405,6 +377,14 @@ a { color: inherit; }
   line-height: 1.45;
   opacity: .65;             /* a lighter tone of whatever the caption colour is, so it
                                works in black on a light cover and in white on a dark one */
+}
+
+/* The second line — discipline · place · year — is metadata, so it is set in the mono. */
+.work__meta {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
 }
 
 /* Tail of the home page: the link through to the full index, then the social row.
@@ -523,9 +503,11 @@ a { color: inherit; }
 }
  
 .project__tags {
-  font-size: var(--t-sm);    /* same size as the title — layered by colour, not by size */
+  font-family: var(--font-mono);   /* metadata: see --font-mono in ① */
+  font-size: var(--t-xs);          /* one step below the title: a monospace runs wider, so at
+                                      the same size it would look larger than the title above it */
   font-weight: 400;
-  line-height: 1.45;
+  line-height: 1.55;
   color: var(--c-muted);
 }
  
@@ -589,10 +571,11 @@ a { color: inherit; }
    The classic treatment for a "label" rather than a "heading" — small, restrained, never stealing the scene from the body copy.
    All-caps letters are naturally cramped, so the tracking has to go positive here (the opposite of the display sizes). */
 .about h3 {
+  font-family: var(--font-mono);
   font-size: var(--t-xs);
   font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;   /* a monospace already spaces its letters evenly, so it needs less than a proportional font would */
   color: var(--c-muted);
   margin-bottom: var(--s-2);
 }
@@ -699,6 +682,7 @@ a { color: inherit; }
   margin: 0 auto;
   padding: var(--s-5) var(--gutter) var(--s-6);
   border-top: 1px solid var(--c-line);
+  font-family: var(--font-mono);
   font-size: var(--t-xs);
   color: var(--c-muted);
 }
