@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="ask-yubo.css">   <!-- Ask Yubo chat widget (HW4) -->
+  <!-- No Ask Yubo chat on the home page: the full screens stay clean. Every other page loads it. -->
 </head>
 
 <body>
@@ -23,6 +23,7 @@
   <nav aria-label="Main navigation">
     <a class="nav__name" href="#intro">Yubo Zhang</a>
     <ul class="nav__links">
+      <li><a href="work.html">Work</a></li>
       <li><a href="about.html">About</a></li>
       <li><a href="play.html">Play</a></li>
       <li><a href="mailto:yubozhang1224@outlook.com">Contact me</a></li>
@@ -33,7 +34,7 @@
 <main>
 
   <!-- ========== Screen one: introduction ========== -->
-  <section class="intro" id="intro">
+  <section class="intro" id="intro" data-page>
     <!-- The real page heading. Visually hidden, but search engines and screen
          readers get it — a greeting alone says nothing about whose page this is. -->
     <h1 class="visually-hidden">
@@ -61,175 +62,74 @@
       Scroll cue. A first screen with nothing else on it has a cost: the user cannot
       tell there is more below. This arrow fixes that, and is also an anchor link.
     -->
-    <a class="intro__cue" href="#projects" aria-label="Scroll to projects">↓</a>
+    <a class="intro__cue" href="#selected-1" aria-label="Scroll to selected work">↓</a>
   </section>
 
-    <!-- ========== Screen two: projects ==========
-       The structure (two-column grid, the data-carousel hook) was proposed by Claude;
-       the ordering, the tag wording and the alt text are mine. See prompt-log.md
+    <!-- ========== Screens two to four: selected work ==========
+       Three full screens, turned one at a time like pages, same rhythm as the intro.
+       Each one is a [data-page] — see ①b in script.js.
+
+       The covers are flat colour placeholders for now. To drop the real thing in,
+       put an <img> or <video> inside .work__media. It is never squashed or stretched:
+       as the window changes shape the cover is cropped, never resized out of ratio.
+       To choose which part survives the crop, set --work-pos on .work__media,
+       e.g. style="--work-pos: 50% 20%" keeps the upper part when height is short.
+
+       The full project index now lives on work.html.
   -->
-  <section class="projects" id="projects">
-    <h2 class="projects__heading">Projects</h2>
+  <section class="selected" aria-labelledby="selected-heading">
+    <h2 class="visually-hidden" id="selected-heading">Selected work</h2>
 
-    <div class="projects__grid">
+    <!-- ▼▼▼ Add or reorder selected work below. Keep ids selected-1, -2, -3 in order:
+             the scroll cue on the intro screen points at #selected-1. ▼▼▼ -->
 
-      <!-- ▼▼▼ Add a new project below this line. Newest at the top. ▼▼▼ -->
+    <article class="work" id="selected-1" data-page>
+      <div class="work__media" style="--work-bg: #efefef">
+        <!-- cover goes here -->
+      </div>
+      <div class="work__caption">
+        <h3 class="work__title">Hybrid Exhibition: Napier</h3>
+        <p class="work__desc">
+          Rebuilding a 17th-century calculating instrument as something you can pick up and operate.<br>
+          Exhibition design · Posner Center · 2026
+        </p>
+      </div>
+    </article>
 
-      <!-- Newest. 15-113 Project 3. It lives in its own repository and is served
-           beside this site, so the card links straight into the piece -->
-      <article class="project">
-        <a class="project__link" href="https://zhangyubooo.github.io/palimpsest/">
-          <div class="project__media">
-            <img src="images/palimpsest-cover.jpg"
-                 alt="PALIMPSEST: a lifeform drawn in thousands of fine points of light, its body folding like a ribbon, swims over a dark sea bed and leaves a dotted wake behind it">
-          </div>
-          <h3 class="project__title">PALIMPSEST</h3>
-          <p class="project__tags">Artificial Life · WebGL + Full Stack · 2026 · Enter it →</p>
-        </a>
-      </article>
+    <article class="work" id="selected-2" data-page>
+      <div class="work__media" style="--work-bg: #dcdcdc">
+        <!-- cover goes here -->
+      </div>
+      <div class="work__caption">
+        <h3 class="work__title">Meshwork: Afterstep</h3>
+        <p class="work__desc">
+          A commissioned installation in woven optical fiber, lit by what moves through the room.<br>
+          Installation · Meshwork Festival · 2027
+        </p>
+      </div>
+    </article>
 
+    <article class="work" id="selected-3" data-page>
+      <div class="work__media" style="--work-bg: #c8c8c8">
+        <!-- cover goes here -->
+      </div>
+      <div class="work__caption">
+        <h3 class="work__title">Optical Fiber Toolkit</h3>
+        <p class="work__desc">
+          An independent study building the tools for weaving with light — the loom as much as the cloth.<br>
+          Independent study · Carnegie Mellon · 2026–
+        </p>
+      </div>
+    </article>
 
-      <!-- Newest. 15-113 HW10, an iPhone app, so there is nothing to try in the
-           browser: the card leads to a short page about it, with screenshots and code -->
-      <article class="project">
-        <a class="project__link" href="unspoken.html">
-          <div class="project__media">
-            <video src="videos/unspoken-cover.mp4"
-                   poster="images/unspoken-poster.jpg"
-                   muted loop playsinline data-autoplay
-                   aria-label="Unspoken on a phone screen: three cards are pulled from a ring of face-down tarot cards, then flipped to show The Devil, The Sun and The Star"></video>
-          </div>
-          <h3 class="project__title">Unspoken</h3>
-          <p class="project__tags">Mobile App · React Native + Expo · 2026 · Read more →</p>
-        </a>
-      </article>
+  </section>
 
+  <!-- The tail is the last page. It is shorter than a screen, so the pager lands it at
+       the very bottom of the document rather than at its own top (see measure()). -->
+  <section class="tail" id="tail" data-page>
+    <a class="tail__all" href="work.html">All work →</a>
 
-      <!-- Newest. 15-113 HW6, a command-line app, so there is nothing to try in the
-           browser: the card leads to a short page about it, with the demo and code -->
-      <article class="project">
-        <a class="project__link" href="designer-lens.html">
-          <div class="project__media">
-            <img src="images/designer-lens-cover.jpg"
-                 alt="Designer Lens running in a terminal: Eileen Gray is added to the library, her closest designers are listed with their distances, and her article is found to mention Le Corbusier">
-          </div>
-          <h3 class="project__title">Designer Lens</h3>
-          <p class="project__tags">Vector Database · Command-Line App · 2026 · Read more →</p>
-        </a>
-      </article>
-
-
-      <!-- 15-113 Project 2. One piece of the larger Napier exhibition (the card further down);
-           once the exhibition is finished, merge the two cards into one -->
-      <article class="project">
-        <a class="project__link" href="napier/">
-          <div class="project__media">
-            <img src="images/napier-rod-box-cover.jpg"
-                 alt="Napier's Rod Box: the 1616 portrait of John Napier in a gilded frame beside a tray of question rods and a wooden box holding nine of sixteen rods">
-          </div>
-          <h3 class="project__title">Napier's Rod Box</h3>
-          <p class="project__tags">AI Web App · Part of Hybrid Exhibition: Napier · 2026 · Try it →</p>
-        </a>
-      </article>
-
-
-      <!-- HW4 (backend + frontend). The chat itself is on every page;
-           this card leads to a short page describing it, with links to the code -->
-      <article class="project">
-        <a class="project__link" href="ask-yubo.html">
-          <div class="project__media">
-            <img src="images/ask-yubo-cover.jpg"
-                 alt="The Ask Yubo chat window: a visitor asks where I'm from, and my AI replies Harbin, China, now Pittsburgh">
-          </div>
-          <h3 class="project__title">Ask Yubo</h3>
-          <p class="project__tags">AI Chat · Backend + Frontend · 2026 · Read more →</p>
-        </a>
-      </article>
-
-
-      <!-- 1. Newest. An API project; the whole card is a link straight into it -->
-      <article class="project">
-        <a class="project__link" href="oracle/">
-          <div class="project__media">
-            <img src="images/oracle-cover.svg"
-                 alt="Hexagram 61, Inner Truth — six black horizontal bars hanging from a thread, drifting slowly from side to side">
-          </div>
-          <h3 class="project__title">World Oracle</h3>
-          <p class="project__tags">Interaction Design · Live Data · 2026 · Ask it →</p>
-        </a>
-      </article>
-
-
-      <!-- 2. Newest. A browser game; the whole card is a link straight into it -->
-      <article class="project">
-        <a class="project__link" href="forbes-crossing/">
-          <div class="project__media">
-            <video src="videos/forbes-crossing-cover.mp4"
-                   poster="images/forbes-crossing-poster.jpg"
-                   muted loop playsinline data-autoplay
-                   aria-label="Forbes Crossing gameplay: a small figure with a red backpack dodging cars and buses across a grey road"></video>
-          </div>
-          <h3 class="project__title">Forbes Crossing</h3>
-          <p class="project__tags">Game Design · Browser Game · 2026 · Play it →</p>
-        </a>
-      </article>
-
-      <!-- 3. No detail page yet, so the card is not a link -->
-      <article class="project">
-        <div class="project__media">
-          <img src="images/napier-01.jpg"
-               alt="Line drawing of Napier's bones — numbered calculating rods laid across a tan ground">
-        </div>
-        <h3 class="project__title">Hybrid Exhibition: Napier</h3>
-        <p class="project__tags">Exhibition Design · 2026 · In progress</p>
-      </article>
-
-      <!-- 4. Video cover -->
-      <article class="project">
-        <!-- Detail page still to come; no link for now, to avoid a dead one -->
-        <div class="project__media">
-          <video src="videos/restless-mind-cover.mp4"
-                 poster="images/restless-mind-poster.jpg"
-                 muted loop playsinline data-autoplay
-                 aria-label="Audience interacting with the installation"></video>
-        </div>
-        <h3 class="project__title">Restless Mind</h3>
-        <p class="project__tags">Soft Robotics · Interactive Installation · 2026</p>
-      </article>
-
-      <!-- 5. Three-image carousel cover -->
-      <article class="project">
-        <!-- Detail page still to come; no link for now, to avoid a dead one -->
-        <div class="project__media" data-carousel>
-          <img class="is-active" src="images/lethe-01.jpg"
-               alt="Five looks from the Lethe line photographed together">
-          <img src="images/lethe-02.jpg"
-               alt="Models walking the Lunar Gala runway in the opening Lethe look">
-          <img src="images/lethe-03.jpg"
-               alt="Receiving flowers on stage after the show">
-        </div>
-        <h3 class="project__title">Lethe</h3>
-        <p class="project__tags">Fashion Design · Lunar Gala · 2026</p>
-      </article>
-
-      <!-- 6. Three-image carousel cover. A 2025 project, so it sits last -->
-      <article class="project">
-        <!-- Detail page still to come; no link for now, to avoid a dead one -->
-        <div class="project__media" data-carousel>
-          <img class="is-active" src="images/monarch-01.jpg"
-               alt="The Monarch Migration game box, with grey building blocks arranged on its lid">
-          <img src="images/monarch-02.jpg"
-               alt="Cards from the game laid out — garden tiles, wild cards, and action cards">
-          <img src="images/monarch-03.jpg"
-               alt="The assembled board: a green grid city with grey building blocks placed across it">
-        </div>
-        <h3 class="project__title">Monarch Migration</h3>
-        <p class="project__tags">Game Design · Educational Board Game · 2025</p>
-      </article>
-
-    </div>
-
-    <!-- One row of links closing the projects section. It doubles as the footer; no credits on the home page. -->
+    <!-- One row of links closing the page. It doubles as the footer; no credits on the home page. -->
     <ul class="social">
       <li><a href="mailto:yubozhang1224@outlook.com">Email</a></li>
       <li><a href="https://www.linkedin.com/in/yubo-zhang-57994b399/"
@@ -239,7 +139,6 @@
       <li><a href="https://medium.com/@yubozhan"
              target="_blank" rel="noopener">Medium</a></li>
     </ul>
-
   </section>
 
 </main>
@@ -281,6 +180,5 @@
 </script>
 
 <script src="script.js"></script>
-<script src="ask-yubo.js"></script>   <!-- builds the floating chat button + panel -->
 </body>
 </html>

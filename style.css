@@ -77,10 +77,17 @@ img, video {
 html {
   scroll-behavior: smooth;
   scroll-padding-top: var(--s-6);
-  /* The hard intro ↔ Projects switch is handled by script.js instead.
+  /* The full-screen snapping is handled by script.js instead.
      CSS scroll-snap: mandatory throws the user back to the previous snap point whenever
      "the last screen is shorter than the viewport" — here, scrolling to the email line bounced you back to the top of the projects. */
 }
+
+/* scroll-padding-top above exists so a fixed nav never covers the heading an anchor jumps to.
+   A full screen has no heading at its very top, so for those the offset is wrong: it leaves a
+   strip of the previous screen showing. The pager in script.js scrolls to exact positions and
+   never uses this, but with JavaScript off (or "reduce motion" on) the ↓ cue is an ordinary
+   anchor again, and this keeps it landing exactly on a screen edge. */
+[data-page] { scroll-margin-top: calc(-1 * var(--s-6)); }
  
 body {
   background: var(--c-bg);
@@ -257,7 +264,123 @@ a { color: inherit; }
 }
  
  
-/* ⑥ PROJECTS -------------------------------------------------*/
+/* ⑥ SELECTED WORK (home page) --------------------------------
+   Three full screens below the intro, scrolled through one at a time.
+   The unit of this page is the screen, not the scroll position — so these use
+   exactly the same height rule as .intro, and script.js (①b) turns them like pages:
+   one gesture, one screen, never anything in between.
+   ------------------------------------------------------------ */
+.work {
+  /* Same vh/svh pair as .intro, for the same reason: see the note there */
+  min-height: 100vh;
+  min-height: 100svh;
+
+  /* 1fr = the cover swallows whatever height is left; auto = the caption sits under it
+     at its own height. The top padding clears the fixed nav. */
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;   /* minmax(0, …): the cover row may shrink to nothing, never grow past the screen */
+  gap: var(--s-4);
+  padding: var(--s-6) var(--gutter) var(--s-6);
+}
+
+/* The cover. Right now --work-bg is a flat placeholder colour set inline in the HTML;
+   dropping in an <img> or <video> is all that is needed to replace it.
+
+   The rule for full-screen media: the window may change shape, the picture may not.
+   Stretch the window wide, squeeze it tall, open it on a phone — the image or video keeps
+   its own proportions and is cropped to fit, never squashed. Only the crop changes. */
+.work__media {
+  position: relative;   /* the anchor for the absolutely placed image below */
+  background: var(--work-bg, var(--c-fill));
+  overflow: hidden;
+  min-height: 0;   /* without this a 1fr grid row refuses to shrink below its content */
+}
+
+.work__media img,
+.work__media video {
+  /* Taken out of the layout on purpose. Left in the flow, an image has a size of its own,
+     and the grid row grows to fit it — a 3:2 photo in a wide window becomes taller than the
+     screen and pushes the caption off the bottom. Absolutely placed, the image cannot push
+     anything: the layout decides the box, and the image only fills it. */
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;   /* scale to fill, keep the ratio, crop whatever overflows */
+
+  /* Which part survives the crop. 50% 50% keeps the centre. Set it per screen in the HTML
+     when the subject is off-centre: style="--work-pos: 50% 20%" keeps the upper part when
+     the box is short and wide; "30% 50%" keeps the left-of-centre when it is tall and narrow.
+     Only one value is ever in play at a time: the first when the box is narrower than the
+     picture (left and right are cut), the second when it is wider (top and bottom are cut). */
+  object-position: var(--work-pos, 50% 50%);
+}
+
+/* Caption: two lines, centred, deliberately small. The work is the loud part. */
+.work__caption {
+  justify-self: center;
+  text-align: center;
+  max-width: 52ch;
+}
+
+.work__title {
+  font-size: var(--t-sm);
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: -0.005em;
+  margin-bottom: 0;
+}
+
+.work__desc {
+  font-size: var(--t-sm);   /* same size as the title — layered by colour, not by size */
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--c-muted);
+}
+
+/* Tail of the home page: the link through to the full index, then the social row.
+   It is the last page, but shorter than a screen — so the pager lands it at the very
+   bottom of the document. Making a page rest on a short tail was the exact failure the
+   old CSS scroll-snap had; clamping to the bottom is how the pager avoids it. */
+.tail {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  padding: var(--s-7) var(--gutter) 0;
+}
+
+.tail__all {
+  display: inline-block;
+  font-size: var(--t-lg);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--c-text);
+  text-decoration: none;
+  position: relative;
+}
+
+/* Same animated underline as the nav links, so the two read as one language */
+.tail__all::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .3s ease;
+}
+
+.tail__all:hover::after,
+.tail__all:focus-visible::after { transform: scaleX(1); }
+
+
+/* ⑥b PROJECTS GRID (work.html) -------------------------------
+   The full index. This used to be the second screen of the home page; it moved to its
+   own page once there were more than a handful of projects.
+   ------------------------------------------------------------ */
 .projects {
   max-width: var(--max-w);
   margin: 0 auto;
@@ -566,6 +689,15 @@ a { color: inherit; }
    Writing it the other way round (desktop first, then shrinking with max-width) means constantly undoing styles, which gets messier.
    ------------------------------------------------------------ */
  
+/* Phones: a fourth nav item (Work) no longer fits on one line at the default spacing,
+   so the gaps tighten and the name stops wrapping. Nothing is hidden — a nav that
+   wraps to two lines on a 390px screen reads as broken. */
+@media (max-width: 460px) {
+  .nav nav { gap: var(--s-3); }
+  .nav__name { white-space: nowrap; }
+  .nav__links { gap: var(--s-3); font-size: var(--t-xs); }
+}
+
 /* Tablet and up: projects go to two columns */
 @media (min-width: 768px) {
   .projects__grid { grid-template-columns: repeat(2, 1fr); }
