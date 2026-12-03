@@ -48,41 +48,20 @@ if (nav && intro) {
   navObserver.observe(intro);
 }
 
-/* ①b Hard intro ↔ Projects switch ---------------------------
-   Design intent: no half-intro, half-projects in-between state is allowed.
-   Only this one jump is taken over; scrolling inside the Projects section is left entirely alone —
-   a precision that pure CSS scroll-snap: mandatory cannot achieve.
+/* ①b FULL-SCREEN PAGES ---------------------------------------
+   The page turning itself is pure CSS now: scroll-snap on <main class="deck">, see ⑤b
+   in style.css. The browser does the snapping, so it works with a mouse wheel, a
+   trackpad, a finger on a phone, and with JavaScript switched off.
+
+   The one thing CSS cannot do is decide where the arrow keys go. The window no longer
+   scrolls on the home page — the deck does — and keys only scroll the element that has
+   focus. So the deck is given focus once, on load; from then on ↑ ↓ Space PageUp
+   PageDown Home End all turn pages natively, snapping included.
+   preventScroll: focusing must not move the page (a reload mid-page stays put).
    ------------------------------------------------------------ */
-const projectsSection = document.querySelector('#projects');
-
-if (intro && projectsSection && !reduceMotion) {
-  let lastY = window.scrollY;
-  let locked = false;   // while the script is scrolling, don't let it trigger itself
-
-  window.addEventListener('scroll', () => {
-    const y = window.scrollY;
-    const goingDown = y > lastY;
-    lastY = y;
-
-    if (locked) return;
-
-    const introHeight = intro.offsetHeight;
-    const inBetween = y > 8 && y < introHeight * 0.9;   // sitting in the "in-between state"
-
-    if (!inBetween) return;
-
-    locked = true;
-    if (goingDown) {
-      projectsSection.scrollIntoView({ behavior: 'smooth' });
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-    // smooth scrolling takes about 600ms, so leave some margin before unlocking
-    setTimeout(() => { locked = false; lastY = window.scrollY; }, 900);
-  }, { passive: true });
-}
-// Note: info.html and the detail pages have no #intro, so the if above is simply skipped,
-// and the nav on those pages stays visible via a hard-coded class="nav is-visible" in the HTML.
+const deck = document.querySelector('[data-deck]');
+if (deck) deck.focus({ preventScroll: true });
+// work.html, about.html and the detail pages have no deck, so this is skipped there.
 
 
 /* ② COVER CAROUSEL ------------------------------------------

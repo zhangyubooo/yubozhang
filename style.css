@@ -25,7 +25,13 @@
  
   /* Type — one grotesk for the entire site. What follows is the fallback stack, so the system font stands in if it fails to load.
      Hierarchy comes from weight (400/500/600) and size, not from swapping typefaces — that is how the reference does it too. */
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  /* Type: one family, two cuts. Geist (by Vercel) for everything you read; Geist Mono,
+     its monospaced twin, only for metadata — tags, years, labels, the footer. Same
+     designer, same proportions, so they sit together as one voice, and the mono lines
+     read like the spec sheet of a piece of creative technology. Both from Google Fonts.
+     The rest of each list is the fallback if the web font fails to load. */
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
  
   /* Sizes — five steps, enough and restrained. rem is relative to the root size, so it follows when the user enlarges text */
   --t-xs:      0.8125rem;  /* 13px  project tags */
@@ -33,7 +39,7 @@
   --t-base:    1.0625rem;  /* 17px  body text */
   --t-lg:      1.375rem;   /* 22px  project titles */
   --t-xl:      1.75rem;    /* 28px  section headings, bold */
-  --t-display: clamp(1.75rem, 2.6vw, 2.5rem);  /* 28→40px the "Hello!", scales continuously with the window */
+  --t-display: clamp(1.75rem, 2.6vw, 2.5rem);  /* 28→40px large headings, scale continuously with the window */
  
   /* Spacing — a modular scale built on 4px. Only these values are used, so no stray numbers like 37px */
   --s-1: 0.25rem;   /*   4 */
@@ -77,10 +83,12 @@ img, video {
 html {
   scroll-behavior: smooth;
   scroll-padding-top: var(--s-6);
-  /* The hard intro ↔ Projects switch is handled by script.js instead.
-     CSS scroll-snap: mandatory throws the user back to the previous snap point whenever
-     "the last screen is shorter than the viewport" — here, scrolling to the email line bounced you back to the top of the projects. */
+  /* scroll-padding-top: on the other pages, a fixed nav never covers the heading an
+     anchor link jumps to. The home page's full-screen snapping is in ⑤b (.deck). */
 }
+
+/* No scroll-margin on [data-page]: scroll-snap reads scroll-margin too, and any offset
+   there would move every snap point off the edge of the screen. */
  
 body {
   background: var(--c-bg);
@@ -142,6 +150,20 @@ a { color: inherit; }
   border-bottom-color: var(--c-line);
 }
  
+/* On the home page the nav floats over full-screen covers, so a white bar would
+   cut a strip off the top of every picture. Instead the bar is see-through and the
+   text is white with mix-blend-mode: difference — white over white turns black,
+   white over black stays white, and over a photo it is always the opposite of what
+   is underneath. Readable on any cover, and still only black, white and grey. */
+.home .nav {
+  background: transparent;
+  color: #fff;
+  mix-blend-mode: difference;
+}
+.home .nav.is-visible { border-bottom-color: transparent; }
+.home .nav__links a { color: #fff; opacity: .7; transition: opacity .2s ease; }
+.home .nav__links a:hover { opacity: 1; }
+
 .nav nav {
   max-width: var(--max-w);
   margin: 0 auto;
@@ -202,62 +224,224 @@ a { color: inherit; }
 .nav__links a[aria-current="page"] { color: var(--c-text); }
  
  
+/* ⑤b THE DECK (home page only) -------------------------------
+   The home page is a stack of full screens. One swipe, one screen; the page never
+   rests between two of them. Done the way the reference site does it:
+
+   1. <main class="deck"> is the scroller. It is pinned to the screen (position: fixed,
+      inset: 0), so it is always exactly the size of the screen. The window itself no
+      longer scrolls on this page.
+   2. Every [data-page] inside it is at least one screen tall (the same vh/svh pair as
+      the container, so the two always match to the pixel).
+   3. scroll-snap-type: y mandatory — whenever scrolling stops, the browser must line
+      up a page's top edge with the screen's top edge. "mandatory" means it is never
+      allowed to rest anywhere else.
+   4. How fast a page turns is not set here: scroll-snap has no duration property. The
+      speed comes from the trackpad's momentum and the browser's own easing.
+
+   Why a container rather than the window: on a phone the address bar shrinks while
+   the window scrolls, so the screen height changes mid-scroll and the snap points
+   drift. A container that scrolls on its own leaves the address bar alone.
+
+   Why not JavaScript: the earlier version caught wheel events and moved the page by
+   hand. A Mac trackpad sends a long tail of momentum events after every flick, and the
+   script had to guess where one flick ended and the next began — it often guessed
+   wrong, and the page seemed stuck. scroll-snap is done by the browser itself, which
+   knows exactly what the trackpad is doing.
+   ------------------------------------------------------------ */
+.home { overflow: hidden; }   /* nothing outside the deck scrolls */
+
+.deck {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow-y: auto;
+  overscroll-behavior-y: none;   /* no rubber-band bounce past the first or last page */
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;       /* for the name in the nav, which jumps back to #intro */
+}
+
+/* A scroll container with tabindex="-1" so it can take keyboard focus (script.js gives
+   it focus on load, which is what makes ↑ ↓ Space PageUp PageDown turn the pages).
+   It is not a control, so it never draws a focus ring. Links inside still do. */
+.deck:focus { outline: none; }
+
+.deck [data-page] {
+  min-height: 100vh;
+  min-height: 100svh;            /* min-, not height: if a short window ever makes the intro
+                                    text taller than the screen, it can still be read — the
+                                    browser lets you scroll inside a page taller than the screen */
+  scroll-snap-align: start;
+  /* No scroll-snap-stop: always. It made a flick stop dead at the next page, which
+     felt abrupt. Without it the trackpad's own momentum carries the page and the
+     browser eases it onto the nearest page edge — a slower, softer turn in which the
+     two pages are both on screen for a moment. This is exactly how the reference does
+     it. The cost: a very hard flick can carry past one page into the next. */
+}
+
+
 /* ⑤ INTRO ----------------------------------------------------*/
 .intro {
-  /* Both lines are written: old browsers that don't know svh take the first, new ones override with the second.
-     svh = small viewport height — always the height with the mobile address bar expanded,
-     which guarantees the content is never cut off by that bar. min-height rather than height,
-     so nothing gets clipped when the window is very short or the user enlarges the text. */
-  min-height: 100vh;
-  min-height: 100svh;
- 
-  /* Three-row grid: auto = the greeting sits at the top at its own content height;
-     1fr  = this middle row swallows all the remaining height, with the body text centred in it;
-     the arrow at the bottom is absolutely positioned and takes no row of its own.
-     grid rather than flex, because "one pinned to the top, one centred" is not something
-     flex's justify-content can do — it only aligns the whole group, with no per-item control. */
+  /* Height comes from ⑤b (.deck [data-page]). One block of large type, left-aligned
+     and centred top-to-bottom — the opening screen of the deck is a title page. */
   display: grid;
-  grid-template-rows: auto 1fr;
+  align-content: center;
+  padding: var(--s-6) var(--gutter);
+}
+
+.intro__title {
+  font-size: clamp(1.875rem, 3.5vw, 4.5rem);   /* 30px on a phone → 72px on a very wide screen, scaling with the window.
+                                                 3.5vw is sized so the longest sentence still fits on one line on a laptop */
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.025em;   /* large type needs its tracking tightened, or the letters drift apart.
+                                 Geist is already drawn tighter than Inter, so it needs less of it */
+  text-wrap: balance;         /* on a phone, where a sentence must wrap, split it into two even lines
+                                 instead of one long line and a single orphaned word */
+}
+
+/* Each sentence starts its own line. The first is black; the other two are grey,
+   so the eye reads "who" first and the rest as detail. */
+.intro__title span { display: block; }
+.intro__title span + span { color: var(--c-muted); }
+ 
+ 
+ 
+/* ⑥ SELECTED WORK (home page) --------------------------------
+   Three full screens below the intro, scrolled through one at a time.
+   The unit of this page is the screen, not the scroll position — so these use
+   exactly the same height rule as .intro, and the deck (⑤b) turns them like pages.
+   ------------------------------------------------------------ */
+.work {
+  /* Height comes from ⑤b (.deck [data-page]). Everything inside is placed on top of
+     the page box, so nothing inside can make the page taller than the screen. */
+  position: relative;
+  overflow: hidden;
+  color: var(--work-ink, var(--c-text));   /* caption colour; set --work-ink: #fff on a dark cover */
+}
+
+/* The cover. Fills the whole screen, edge to edge — no margin, no white frame.
+   Right now --work-bg is a flat placeholder colour set inline in the HTML;
+   dropping in an <img> or <video> is all that is needed to replace it.
+
+   The rule for full-screen media: the window may change shape, the picture may not.
+   Stretch the window wide, squeeze it tall, open it on a phone — the image or video keeps
+   its own proportions and is cropped to fit, never squashed. Only the crop changes. */
+.work__media {
+  position: absolute;
+  inset: 0;
+  background: var(--work-bg, var(--c-fill));
+  overflow: hidden;
+}
+
+.work__media img,
+.work__media video {
+  /* Absolutely placed: the layout decides the box, and the image only fills it. */
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;   /* scale to fill, keep the ratio, crop whatever overflows */
+
+  /* Which part survives the crop. 50% 50% keeps the centre. Set it per screen in the HTML
+     when the subject is off-centre: style="--work-pos: 50% 20%" keeps the upper part when
+     the box is short and wide; "30% 50%" keeps the left-of-centre when it is tall and narrow.
+     Only one value is ever in play at a time: the first when the box is narrower than the
+     picture (left and right are cut), the second when it is wider (top and bottom are cut). */
+  object-position: var(--work-pos, 50% 50%);
+}
+
+/* Caption: two lines, centred at the bottom of the screen, on top of the cover —
+   the same place the reference site puts its project titles. Deliberately small:
+   the work is the loud part. */
+.work__caption {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: var(--s-5);
+  text-align: center;
+  /* No max-width: on a full-size screen each line of the caption stays on one line.
+     Only when the window is too narrow for that (a phone, a small window) does the
+     sentence wrap — and then balance splits it into two even lines. */
+  text-wrap: balance;
+}
+
+.work__title {
+  font-size: var(--t-sm);
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: -0.005em;
+  margin-bottom: 0;
+}
+
+.work__desc {
+  font-size: var(--t-sm);   /* same size as the title — layered by tone, not by size */
+  font-weight: 400;
+  line-height: 1.45;
+  opacity: .65;             /* a lighter tone of whatever the caption colour is, so it
+                               works in black on a light cover and in white on a dark one */
+}
+
+/* The second line — discipline · place · year — is metadata, so it is set in the mono. */
+.work__meta {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+}
+
+/* Tail of the home page: the link through to the full index, then the social row.
+   A full screen like every other page (height from ⑤b), with its content in the middle.
+   A tail shorter than the screen was the failure of the very first scroll-snap version:
+   snapping had no page edge to rest on, and threw you back up to the projects. */
+.tail {
+  display: grid;
+  place-content: center;
   justify-items: center;
-  padding: clamp(1.25rem, 3vh, 2.25rem) var(--gutter) var(--s-7);
+  text-align: center;
+  padding: var(--s-6) var(--gutter);
+}
+
+.tail .social {
+  justify-content: center;
+  margin-top: var(--s-5);
+  padding-bottom: 0;
+}
+
+.tail__all {
+  display: inline-block;
+  font-size: var(--t-lg);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--c-text);
+  text-decoration: none;
   position: relative;
 }
- 
-.intro__greeting {
-  font-size: var(--t-display);
-  font-weight: 600;
-  letter-spacing: -0.03em;   /* large type has to have its tracking tightened, or the letters drift apart */
-  line-height: 1.05;
-  text-align: center;
-}
- 
-.intro__text {
-  align-self: center;   /* vertically centred inside the 1fr row */
-  max-width: 58ch;      /* ch = the width of "0" in the current font. 55–70ch is the accepted ideal measure */
-  font-size: clamp(1rem, 1.15vw, 1.25rem);
-}
- 
-.intro__text p + p { margin-top: var(--s-4); }
- 
-/* Scroll cue: the intro screen is otherwise empty, so users need to know there is more below */
-.intro__cue {
+
+/* Same animated underline as the nav links, so the two read as one language */
+.tail__all::after {
+  content: "";
   position: absolute;
-  bottom: var(--s-5);
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: var(--t-lg);
-  color: var(--c-muted);
-  text-decoration: none;
-  animation: cue-bob 2.4s ease-in-out infinite;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .3s ease;
 }
- 
-@keyframes cue-bob {
-  0%, 100% { transform: translate(-50%, 0); }
-  50%      { transform: translate(-50%, 8px); }
-}
- 
- 
-/* ⑥ PROJECTS -------------------------------------------------*/
+
+.tail__all:hover::after,
+.tail__all:focus-visible::after { transform: scaleX(1); }
+
+
+/* ⑥b PROJECTS GRID (work.html) -------------------------------
+   The full index. This used to be the second screen of the home page; it moved to its
+   own page once there were more than a handful of projects.
+   ------------------------------------------------------------ */
 .projects {
   max-width: var(--max-w);
   margin: 0 auto;
@@ -324,9 +508,11 @@ a { color: inherit; }
 }
  
 .project__tags {
-  font-size: var(--t-sm);    /* same size as the title — layered by colour, not by size */
+  font-family: var(--font-mono);   /* metadata: see --font-mono in ① */
+  font-size: var(--t-xs);          /* one step below the title: a monospace runs wider, so at
+                                      the same size it would look larger than the title above it */
   font-weight: 400;
-  line-height: 1.45;
+  line-height: 1.55;
   color: var(--c-muted);
 }
  
@@ -390,10 +576,11 @@ a { color: inherit; }
    The classic treatment for a "label" rather than a "heading" — small, restrained, never stealing the scene from the body copy.
    All-caps letters are naturally cramped, so the tracking has to go positive here (the opposite of the display sizes). */
 .about h3 {
+  font-family: var(--font-mono);
   font-size: var(--t-xs);
   font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;   /* a monospace already spaces its letters evenly, so it needs less than a proportional font would */
   color: var(--c-muted);
   margin-bottom: var(--s-2);
 }
@@ -500,6 +687,7 @@ a { color: inherit; }
   margin: 0 auto;
   padding: var(--s-5) var(--gutter) var(--s-6);
   border-top: 1px solid var(--c-line);
+  font-family: var(--font-mono);
   font-size: var(--t-xs);
   color: var(--c-muted);
 }
@@ -566,6 +754,15 @@ a { color: inherit; }
    Writing it the other way round (desktop first, then shrinking with max-width) means constantly undoing styles, which gets messier.
    ------------------------------------------------------------ */
  
+/* Phones: a fourth nav item (Work) no longer fits on one line at the default spacing,
+   so the gaps tighten and the name stops wrapping. Nothing is hidden — a nav that
+   wraps to two lines on a 390px screen reads as broken. */
+@media (max-width: 460px) {
+  .nav nav { gap: var(--s-3); }
+  .nav__name { white-space: nowrap; }
+  .nav__links { gap: var(--s-3); font-size: var(--t-xs); }
+}
+
 /* Tablet and up: projects go to two columns */
 @media (min-width: 768px) {
   .projects__grid { grid-template-columns: repeat(2, 1fr); }
@@ -586,7 +783,8 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   /* Turn off smooth scrolling. script.js reads the same setting, and
      the hard intro switch is not enabled at all in this mode. */
-  html { scroll-behavior: auto; }
+  html,
+  .deck { scroll-behavior: auto; }
 
   *,
   *::before,
