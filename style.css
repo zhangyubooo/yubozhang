@@ -87,7 +87,8 @@ html {
    strip of the previous screen showing. The pager in script.js scrolls to exact positions and
    never uses this, but with JavaScript off (or "reduce motion" on) the ↓ cue is an ordinary
    anchor again, and this keeps it landing exactly on a screen edge. */
-[data-page] { scroll-margin-top: calc(-1 * var(--s-6)); }
+/* (Removed: a negative scroll-margin-top on [data-page]. scroll-snap uses scroll-margin
+   too, so it would have shifted every snap point 64px off the edge of the screen.) */
  
 body {
   background: var(--c-bg);
@@ -149,6 +150,20 @@ a { color: inherit; }
   border-bottom-color: var(--c-line);
 }
  
+/* On the home page the nav floats over full-screen covers, so a white bar would
+   cut a strip off the top of every picture. Instead the bar is see-through and the
+   text is white with mix-blend-mode: difference — white over white turns black,
+   white over black stays white, and over a photo it is always the opposite of what
+   is underneath. Readable on any cover, and still only black, white and grey. */
+.home .nav {
+  background: transparent;
+  color: #fff;
+  mix-blend-mode: difference;
+}
+.home .nav.is-visible { border-bottom-color: transparent; }
+.home .nav__links a { color: #fff; opacity: .7; transition: opacity .2s ease; }
+.home .nav__links a:hover { opacity: 1; }
+
 .nav nav {
   max-width: var(--max-w);
   margin: 0 auto;
@@ -209,6 +224,59 @@ a { color: inherit; }
 .nav__links a[aria-current="page"] { color: var(--c-text); }
  
  
+/* ⑤b THE DECK (home page only) -------------------------------
+   The home page is a stack of full screens. One swipe, one screen; the page never
+   rests between two of them. Done the way the reference site does it:
+
+   1. <main class="deck"> is the scroller. It is pinned to the screen (position: fixed,
+      inset: 0), so it is always exactly the size of the screen. The window itself no
+      longer scrolls on this page.
+   2. Every [data-page] inside it is at least one screen tall (the same vh/svh pair as
+      the container, so the two always match to the pixel).
+   3. scroll-snap-type: y mandatory — whenever scrolling stops, the browser must line
+      up a page's top edge with the screen's top edge. "mandatory" means it is never
+      allowed to rest anywhere else.
+   4. scroll-snap-stop: always — a hard trackpad flick may not fly past a page; it stops
+      at the very next one. That is the "one swipe, one page" rule.
+
+   Why a container rather than the window: on a phone the address bar shrinks while
+   the window scrolls, so the screen height changes mid-scroll and the snap points
+   drift. A container that scrolls on its own leaves the address bar alone.
+
+   Why not JavaScript: the earlier version caught wheel events and moved the page by
+   hand. A Mac trackpad sends a long tail of momentum events after every flick, and the
+   script had to guess where one flick ended and the next began — it often guessed
+   wrong, and the page seemed stuck. scroll-snap is done by the browser itself, which
+   knows exactly what the trackpad is doing.
+   ------------------------------------------------------------ */
+.home { overflow: hidden; }   /* nothing outside the deck scrolls */
+
+.deck {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow-y: auto;
+  overscroll-behavior-y: none;   /* no rubber-band bounce past the first or last page */
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;       /* for the ↓ cue and the name in the nav */
+}
+
+/* A scroll container with tabindex="-1" so it can take keyboard focus (script.js gives
+   it focus on load, which is what makes ↑ ↓ Space PageUp PageDown turn the pages).
+   It is not a control, so it never draws a focus ring. Links inside still do. */
+.deck:focus { outline: none; }
+
+.deck [data-page] {
+  min-height: 100vh;
+  min-height: 100svh;            /* min-, not height: if a short window ever makes the intro
+                                    text taller than the screen, it can still be read — the
+                                    browser lets you scroll inside a page taller than the screen */
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+
 /* ⑤ INTRO ----------------------------------------------------*/
 .intro {
   /* Both lines are written: old browsers that don't know svh take the first, new ones override with the second.
@@ -271,37 +339,30 @@ a { color: inherit; }
    one gesture, one screen, never anything in between.
    ------------------------------------------------------------ */
 .work {
-  /* Same vh/svh pair as .intro, for the same reason: see the note there */
-  min-height: 100vh;
-  min-height: 100svh;
-
-  /* 1fr = the cover swallows whatever height is left; auto = the caption sits under it
-     at its own height. The top padding clears the fixed nav. */
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;   /* minmax(0, …): the cover row may shrink to nothing, never grow past the screen */
-  gap: var(--s-4);
-  padding: var(--s-6) var(--gutter) var(--s-6);
+  /* Height comes from ⑤b (.deck [data-page]). Everything inside is placed on top of
+     the page box, so nothing inside can make the page taller than the screen. */
+  position: relative;
+  overflow: hidden;
+  color: var(--work-ink, var(--c-text));   /* caption colour; set --work-ink: #fff on a dark cover */
 }
 
-/* The cover. Right now --work-bg is a flat placeholder colour set inline in the HTML;
+/* The cover. Fills the whole screen, edge to edge — no margin, no white frame.
+   Right now --work-bg is a flat placeholder colour set inline in the HTML;
    dropping in an <img> or <video> is all that is needed to replace it.
 
    The rule for full-screen media: the window may change shape, the picture may not.
    Stretch the window wide, squeeze it tall, open it on a phone — the image or video keeps
    its own proportions and is cropped to fit, never squashed. Only the crop changes. */
 .work__media {
-  position: relative;   /* the anchor for the absolutely placed image below */
+  position: absolute;
+  inset: 0;
   background: var(--work-bg, var(--c-fill));
   overflow: hidden;
-  min-height: 0;   /* without this a 1fr grid row refuses to shrink below its content */
 }
 
 .work__media img,
 .work__media video {
-  /* Taken out of the layout on purpose. Left in the flow, an image has a size of its own,
-     and the grid row grows to fit it — a 3:2 photo in a wide window becomes taller than the
-     screen and pushes the caption off the bottom. Absolutely placed, the image cannot push
-     anything: the layout decides the box, and the image only fills it. */
+  /* Absolutely placed: the layout decides the box, and the image only fills it. */
   position: absolute;
   inset: 0;
   display: block;
@@ -317,11 +378,17 @@ a { color: inherit; }
   object-position: var(--work-pos, 50% 50%);
 }
 
-/* Caption: two lines, centred, deliberately small. The work is the loud part. */
+/* Caption: two lines, centred at the bottom of the screen, on top of the cover —
+   the same place the reference site puts its project titles. Deliberately small:
+   the work is the loud part. */
 .work__caption {
-  justify-self: center;
-  text-align: center;
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: var(--s-5);
+  margin: 0 auto;
   max-width: 52ch;
+  text-align: center;
 }
 
 .work__title {
@@ -333,20 +400,29 @@ a { color: inherit; }
 }
 
 .work__desc {
-  font-size: var(--t-sm);   /* same size as the title — layered by colour, not by size */
+  font-size: var(--t-sm);   /* same size as the title — layered by tone, not by size */
   font-weight: 400;
   line-height: 1.45;
-  color: var(--c-muted);
+  opacity: .65;             /* a lighter tone of whatever the caption colour is, so it
+                               works in black on a light cover and in white on a dark one */
 }
 
 /* Tail of the home page: the link through to the full index, then the social row.
-   It is the last page, but shorter than a screen — so the pager lands it at the very
-   bottom of the document. Making a page rest on a short tail was the exact failure the
-   old CSS scroll-snap had; clamping to the bottom is how the pager avoids it. */
+   A full screen like every other page (height from ⑤b), with its content in the middle.
+   A tail shorter than the screen was the failure of the very first scroll-snap version:
+   snapping had no page edge to rest on, and threw you back up to the projects. */
 .tail {
-  max-width: var(--max-w);
-  margin: 0 auto;
-  padding: var(--s-7) var(--gutter) 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  padding: var(--s-6) var(--gutter);
+}
+
+.tail .social {
+  justify-content: center;
+  margin-top: var(--s-5);
+  padding-bottom: 0;
 }
 
 .tail__all {
@@ -718,7 +794,8 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   /* Turn off smooth scrolling. script.js reads the same setting, and
      the hard intro switch is not enabled at all in this mode. */
-  html { scroll-behavior: auto; }
+  html,
+  .deck { scroll-behavior: auto; }
 
   *,
   *::before,

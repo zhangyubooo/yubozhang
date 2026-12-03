@@ -13,7 +13,7 @@
   <!-- No Ask Yubo chat on the home page: the full screens stay clean. Every other page loads it. -->
 </head>
 
-<body>
+<body class="home">
 
 <!--
   Nav: hidden by default. script.js adds .is-visible once the user scrolls past the intro.
@@ -31,7 +31,13 @@
   </nav>
 </header>
 
-<main>
+<!--
+  The deck. On the home page <main> is the thing that scrolls, not the window:
+  it is pinned to the screen and exactly one screen tall, and every [data-page]
+  inside it is exactly one screen tall too. CSS scroll-snap then lines one page
+  up with the screen after every swipe. See ⑤b in style.css.
+-->
+<main class="deck" data-deck tabindex="-1">
 
   <!-- ========== Screen one: introduction ========== -->
   <section class="intro" id="intro" data-page>
@@ -67,7 +73,10 @@
 
     <!-- ========== Screens two to four: selected work ==========
        Three full screens, turned one at a time like pages, same rhythm as the intro.
-       Each one is a [data-page] — see ①b in script.js.
+       Each one is a [data-page] — see ⑤b in style.css.
+       The cover fills the whole screen, edge to edge; the caption sits on top of it,
+       centred at the bottom. On a dark cover, add --work-ink: #fff to .work's style
+       so the caption turns white.
 
        The covers are flat colour placeholders for now. To drop the real thing in,
        put an <img> or <video> inside .work__media. It is never squashed or stretched:
@@ -124,8 +133,9 @@
 
   </section>
 
-  <!-- The tail is the last page. It is shorter than a screen, so the pager lands it at
-       the very bottom of the document rather than at its own top (see measure()). -->
+  <!-- The tail is the last page, and a full screen like the others: a page shorter
+       than the screen gives scroll-snap nowhere to rest, which is what broke the
+       very first version of this page. Its content sits in the middle of the screen. -->
   <section class="tail" id="tail" data-page>
     <a class="tail__all" href="work.html">All work →</a>
 
