@@ -13,16 +13,22 @@
 //
 // For testing without a camera (not shown to visitors):
 //   1–3 ask a rod · hold Space to speak · / to type · Esc start over · V Napier reads aloud
+//   [ ] smaller / bigger reach box · ↑ ↓ move it up / down (shown in the camera view)
 //
 //   ./            the station (asks for camera + microphone with a Begin card)
 //   ./?kiosk=1    gallery: starts by itself, no link back, no mouse pointer, keep-awake pings
 //   ./?voice=1    Napier also reads his answers aloud
+//   ./?reach=0.4  how much of the camera image a pointing hand sweeps to cross the whole wall
+//                 (default 0.7, for someone about a metre from a laptop; smaller when the visitor
+//                 stands further away). &reachY=0.35 moves that box up or down (default 0.45);
+//                 the camera view draws it as a dashed orange box.
+//   ./?lowres=1   640 × 360 camera for a slow computer (default 1280 × 720)
 
 import { QUESTIONS, GREETING, RESTING } from "./questions.js";
 import { askNapier, transcribe, wake } from "./api.js";
 import { writeInscription } from "./inscription.js";
 import { startDust } from "./dust.js";
-import { classify, createGestureTracker, PALM_LOST_MS } from "./gestures.js";
+import { classify, createGestureTracker, PALM_LOST_MS, REACH, setReach } from "./gestures.js";
 import { openCameraAndMicrophone, watchHands } from "./hands.js";
 import { createRecorder, speak, hush } from "./voice.js";
 
@@ -47,6 +53,18 @@ const el = {
 const params = new URLSearchParams(location.search);
 const kiosk = params.get("kiosk") === "1";
 if (kiosk) document.body.classList.add("is-kiosk");
+const num = (name) => { const v = parseFloat(params.get(name)); return Number.isFinite(v) ? v : undefined; };
+const reach = { size: num("reach") ?? 0.7, cy: num("reachY") ?? 0.45 };
+setReach(reach);
+/** On site: [ ] make the reach box smaller / bigger, ↑ ↓ move it; the URL keeps the result. */
+function nudgeReach(dSize, dY) {
+  reach.size = Math.round(Math.min(1, Math.max(0.2, reach.size + dSize)) * 100) / 100;
+  reach.cy = Math.round(Math.min(0.8, Math.max(0.2, reach.cy + dY)) * 100) / 100;
+  setReach(reach);
+  params.set("reach", reach.size); params.set("reachY", reach.cy);
+  history.replaceState(null, "", `?${params}`);
+  earNote(`Reach ${reach.size} · height ${reach.cy}`);
+}
 
 const state = {
   busy: false,          // Napier is hearing or answering
@@ -324,7 +342,7 @@ async function begin() {
   el.beginNote.textContent = "Waiting for the camera and microphone…";
   let stream;
   try {
-    stream = await openCameraAndMicrophone();
+    stream = await openCameraAndMicrophone({ lowres: params.get("lowres") === "1" });
   } catch (err) {
     console.warn("No camera/microphone:", err);
     el.eye.classList.add("is-off");
@@ -337,7 +355,7 @@ async function begin() {
   finishBegin();
   try {
     await watchHands({
-      stream, video: el.video, bones: el.bones,
+      stream, video: el.video, bones: el.bones, reach: REACH,
       onFrame: (hands, now) => {
         tracker.feed(hands, now);
         return hands.map(classify);
@@ -397,6 +415,8 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === " ") { e.preventDefault(); if (!e.repeat) startListening(); }
   else if (e.key === "/") { e.preventDefault(); openPen(true); }
   else if (e.key === "Escape") { e.preventDefault(); startOver(); }
+  else if (e.key === "[" || e.key === "]") { e.preventDefault(); nudgeReach(e.key === "[" ? -0.05 : 0.05, 0); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); nudgeReach(0, e.key === "ArrowUp" ? -0.03 : 0.03); }
   else if (e.key === "v" || e.key === "V") { state.voice = !state.voice; if (!state.voice) hush(); earNote(state.voice ? "Napier will read his answers aloud" : "Napier will answer in writing only"); }
 });
 document.addEventListener("keyup", (e) => {

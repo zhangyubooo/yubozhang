@@ -59,6 +59,16 @@ is sent, to be written down, and the recording is not kept.
 (`?voice=1` turns that on from the start; off by default so the station doesn't fill the hall
 with sound).
 
+**Projecting it in a room (e.g. Spatial Lab):** the laptop can sit on the floor (or a low box)
+in front of the visitor, lid tilted back so its camera looks up at them, screen mirrored to the
+projector and turned down to black. Or use an iPhone as the camera (Continuity Camera) on a
+tripod under the projection, chosen in Chrome's camera menu. Light the visitor softly from the
+side, not the wall. Pointing works like a mouse: the hand's position in the camera image moves
+the ring. Standing further away, a hand moves less in the image, so shrink the reach box:
+`?reach=0.4&reachY=0.35` (defaults 0.7 and 0.45), or tune it live with **[ ]** (smaller /
+bigger) and **↑ ↓** (move it); the camera view draws the box dashed orange, and the address bar
+keeps the values. The camera runs at 1280 × 720 (`?lowres=1` for 640 × 360).
+
 **In the gallery:** open `?kiosk=1` full screen (Chrome `--kiosk --autoplay-policy=no-user-gesture-required`,
 with camera and microphone allowed for the site). It starts without the Begin card, hides the
 mouse pointer and the link back, and pings the backend every 10 minutes. The page is drawn at

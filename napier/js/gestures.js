@@ -17,8 +17,20 @@ const PALM_HOLD_MS = 450;    // a palm must be held this long before listening s
 export const PALM_LOST_MS = 650;    // ...and be gone this long before listening stops (detection flickers)
 const POINT_LOST_MS = 350;   // the pointer survives a dropped frame or two
 const SMOOTHING = 0.35;      // pointer: share of each new position (lower = steadier, slower)
-// The part of the camera image a comfortable reach covers, stretched to the whole wall.
-const REACH = { x0: 0.15, x1: 0.85, y0: 0.12, y1: 0.78 };
+// The part of the camera image a comfortable reach covers, stretched to the whole wall
+// (in the mirrored image). Close to the camera a hand travels far; standing two metres
+// away it doesn't, so the box is adjustable: setReach() / ?reach=0.4&reachY=0.35.
+export const REACH = { x0: 0.15, x1: 0.85, y0: 0.12, y1: 0.78 };
+
+/**
+ * size: share of the camera image's width the box covers (0.2–1; default 0.7).
+ * cx, cy: its centre in the image (0–1; default 0.5, 0.45). Smaller = less arm movement.
+ */
+export function setReach({ size = 0.7, cx = 0.5, cy = 0.45 } = {}) {
+  const w = Math.min(1, Math.max(0.2, size)), h = w * 0.94;
+  REACH.x0 = cx - w / 2; REACH.x1 = cx + w / 2;
+  REACH.y0 = cy - h / 2; REACH.y1 = cy + h / 2;
+}
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 

@@ -13,9 +13,12 @@ const BONES = [
 ];
 
 /** One getUserMedia call for both camera and microphone, so the browser asks once. */
-export async function openCameraAndMicrophone() {
+export async function openCameraAndMicrophone({ lowres = false } = {}) {
+  // 1280 × 720 by default: the whole width of the sensor, and hands still big enough to read
+  // when the visitor stands a couple of metres away. ?lowres=1 for a slow computer.
+  const [width, height] = lowres ? [640, 360] : [1280, 720];
   return navigator.mediaDevices.getUserMedia({
-    video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+    video: { width: { ideal: width }, height: { ideal: height }, facingMode: "user" },
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
 }
@@ -43,7 +46,7 @@ async function loadLandmarker() {
  * where hands is an array of 21-landmark arrays. Draws what it sees on `bones`.
  * Returns { stop }.
  */
-export async function watchHands({ stream, video, bones, onFrame }) {
+export async function watchHands({ stream, video, bones, onFrame, reach }) {
   video.srcObject = new MediaStream(stream.getVideoTracks());
   await video.play();
   const landmarker = await loadLandmarker();
@@ -52,6 +55,13 @@ export async function watchHands({ stream, video, bones, onFrame }) {
 
   function draw(hands, kinds) {
     ctx.clearRect(0, 0, bones.width, bones.height);
+    if (reach) {                     // the reach box: hands inside it can reach the whole wall
+      ctx.save();
+      ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(240,160,70,.55)"; ctx.lineWidth = 1;
+      ctx.strokeRect(reach.x0 * bones.width, reach.y0 * bones.height,
+        (reach.x1 - reach.x0) * bones.width, (reach.y1 - reach.y0) * bones.height);
+      ctx.restore();
+    }
     hands.forEach((hand, i) => {
       const colour = kinds?.[i] ? "#F0A046" : "rgba(240,234,220,.8)";
       const px = (p) => [(1 - p.x) * bones.width, p.y * bones.height];   // mirrored, like the preview video

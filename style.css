@@ -384,6 +384,21 @@ a { color: inherit; }
                                works in black on a light cover and in white on a dark one */
 }
 
+/* A screen that leads to a detail page: an empty link stretched over the whole screen,
+   on top of the cover and the caption. Hovering underlines the project title, so the
+   screen tells you it can be opened without any extra button. */
+.work__link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.work:has(.work__link:hover) .work__title,
+.work:has(.work__link:focus-visible) .work__title {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.work__link:focus-visible { outline-offset: -6px; }   /* keep the focus ring inside the screen */
+
 /* The second line — discipline · place · year — is metadata, so it is set in the mono. */
 .work__meta {
   display: block;

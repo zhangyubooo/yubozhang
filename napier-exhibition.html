@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hybrid Exhibition: Napier — Making Calculation Visible · Yubo Zhang</title>
+  <meta name="description" content="A hybrid exhibition design for Carnegie Mellon's Posner Center that turns the three calculating methods of John Napier's Rabdologia (1617) into things visitors do with their hands and bodies. Four prototypes: replica rods, an Arduino rods table, a location-arithmetic floor projection and AI Napier.">
+  <link rel="canonical" href="https://zhangyubooo.github.io/napier-exhibition.html">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- Gelasio: only for the numbers printed on the 3D rods (rodbox.js draws them in
+       "Georgia, Gelasio, serif", as the screens version of Project 2 did). Declaring it here
+       downloads nothing; the file is fetched only when the 3D model asks for it. -->
+  <link href="https://fonts.googleapis.com/css2?family=Gelasio:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="ask-yubo.css">           <!-- the floating chat bubble -->
+  <link rel="stylesheet" href="napier-exhibition.css">  <!-- everything specific to this page -->
+</head>
+
+<!--
+  Project page: Hybrid Exhibition: Napier.
+
+  Layout, in two parts:
+  A. The whole page sits on one grid. Every section is a row: a narrow left column
+     holds the section number and name, the content sits on the right, and a full-width
+     hairline separates one section from the next. No boxes, no cards.
+  B. One exception, the user journey: the floor plan stays pinned on the left while the
+     nine stops scroll past on the right, and the stop you are reading lights up on the plan.
+
+  PLACEHOLDERS: every grey block marked .nx-ph is a stand-in. Each one has a comment
+  right above it with the exact tag to paste in when the real file or Vimeo link is ready.
+-->
+<body class="page-nx">
+
+<!-- Hidden over the hero, like the home page. napier-exhibition.js shows it once the
+     hero has mostly scrolled away. -->
+<header class="nav" data-nav>
+  <nav aria-label="Main navigation">
+    <a class="nav__name" href="index.html#intro">Yubo Zhang</a>
+    <ul class="nav__links">
+      <li><a href="work.html" aria-current="page">Work</a></li>
+      <li><a href="about.html">About</a></li>
+      <li><a href="play.html">Play</a></li>
+      <li><a href="mailto:yubozhang1224@outlook.com">Contact me</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ========== Hero: one full screen ========== -->
+  <section class="nx-hero" data-nx-hero>
+    <!-- HERO VIDEO: replace the placeholder div with
+         <video src="videos/napier-hero.mp4" poster="images/napier-hero-poster.jpg"
+                autoplay muted loop playsinline aria-label="…what the montage shows…"></video>
+         Keep the mp4 under ~20 MB (H.264, 1920 wide is plenty). It is cropped, never squashed. -->
+    <div class="nx-hero__media nx-ph"><span>Hero montage · videos/napier-hero.mp4</span></div>
+
+    <div class="nx-hero__caption">
+      <h1 class="nx-hero__title">Hybrid Exhibition: Napier</h1>
+      <p class="nx-hero__sub">Making Calculation Visible</p>
+      <p class="nx-hero__meta">Exhibition design · Posner Center · 2026</p>
+    </div>
+  </section>
+
+  <div class="nx">
+
+    <!-- ========== 01 Overview ========== -->
+    <section class="nx-row" id="overview" aria-labelledby="h-overview">
+      <h2 class="nx-label" id="h-overview"><span class="nx-label__num">01</span>Overview</h2>
+
+      <div class="nx-body">
+        <!-- DRAFT copy, written from the Medium post. Rewrite in your own words. -->
+        <dl class="nx-facts">
+          <div class="nx-fact">
+            <dt>Project</dt>
+            <dd>Hybrid exhibition design — space, interaction and physical computing</dd>
+          </div>
+          <div class="nx-fact">
+            <dt>Role</dt>
+            <dd>Sole designer</dd> <!-- TODO confirm -->
+          </div>
+          <div class="nx-fact">
+            <dt>Problem</dt>
+            <dd>Napier's rods were made to be handled, but at the Posner Center they sit
+                behind glass. Visitors can see them, yet can't tell how they calculate.</dd>
+          </div>
+          <div class="nx-fact">
+            <dt>Skills</dt>
+            <dd>Rhino, Fusion 360, Blender, 3D printing, Arduino, Unity, projection mapping,
+                motion tracking, MediaPipe, LLM</dd> <!-- TODO confirm -->
+          </div>
+          <div class="nx-fact">
+            <dt>Solution</dt>
+            <dd><em>Making Calculation Visible</em>, a hallway exhibition that turns the three
+                calculating methods of Napier's <em>Rabdologia</em> (1617) into things you do
+                with your hands and your body — and ends in a conversation with Napier himself.</dd>
+          </div>
+          <div class="nx-fact">
+            <dt>Context</dt>
+            <dd>51-265 Environments Studio I, Carnegie Mellon · Client: Posner Center for
+                Special Collections · Fall 2026</dd> <!-- TODO confirm duration / instructor -->
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ========== 02 The artifact ========== -->
+    <section class="nx-row" id="artifact" aria-labelledby="h-artifact">
+      <h2 class="nx-label" id="h-artifact"><span class="nx-label__num">02</span>The artifact</h2>
+
+      <div class="nx-body">
+        <!-- The two artifacts side by side, as they sit together in the Posner case:
+             the rods (left) and the book (right) — the two halves of one system. -->
+        <div class="nx-photos nx-photos--two">
+          <figure>
+            <!-- PHOTO: <img src="images/napier-artifact-rods.jpg" alt="…" width="1500" height="1000" loading="lazy"> -->
+            <div class="nx-ph"><span>Photo · Napier's rods at the Posner Center</span></div>
+            <figcaption>Napier's rods, in their box · Posner Center</figcaption>
+          </figure>
+          <figure>
+            <!-- PHOTO: <img src="images/napier-artifact-book.jpg" alt="…" width="1500" height="1000" loading="lazy"> -->
+            <div class="nx-ph"><span>Photo · Rabdologia at the Posner Center</span></div>
+            <figcaption><em>Rabdologia</em>, Edinburgh, 1617 · Posner Center</figcaption>
+          </figure>
+        </div>
+
+        <div class="nx-artifact__text">
+          <p class="nx-lead">In the Posner Center, a small wooden box of Napier's rods sits in
+            a glass case beside his book, <em>Rabdologia</em>.</p>
+          <p>The book holds the rules; the rods make those rules into something you can pick
+            up and arrange. They are two halves of one system. Behind glass, a tool made to
+            be handled loses its meaning — so the exhibition gives the handling back.</p>
+          <p class="nx-mono nx-steps">Find — Align — Read — Add</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 03 The exhibition ========== -->
+    <section class="nx-row" id="exhibition" aria-labelledby="h-exhibition">
+      <h2 class="nx-label" id="h-exhibition"><span class="nx-label__num">03</span>The exhibition</h2>
+
+      <div class="nx-body">
+        <p class="nx-lead nx-measure">An east–west hallway in nine stops, following
+          <em>Rabdologia</em>'s three methods in order — the rods, the promptuary, location
+          arithmetic. Napier appears twice: first as a portrait that introduces itself, last as
+          someone you can actually talk to.</p>
+
+        <!-- The whole hallway from the entrance. The three principles below can be read
+             straight off this picture: stations along the walls, the open middle, the light
+             strip and the focal points on one axis, the projection visible at the far end. -->
+        <figure class="nx-wide">
+          <img src="images/napier-render-overview.jpg" width="1920" height="1080" loading="lazy"
+               alt="Render of the whole hallway seen from the entrance: black rod-patterned pedestals on the central axis, stations along both walls, a ceiling light strip leading to the projection at the far end">
+        </figure>
+
+        <ol class="nx-cols">
+          <li><span class="nx-mono">i</span><strong>Focal points on the axis.</strong>
+            The real rods, the book and the projection stand on the central axis, under a line of
+            triangular ceiling panels cut like the diagonals in a rod's cells.</li>
+          <li><span class="nx-mono">ii</span><strong>Stations against the walls.</strong>
+            The middle stays open for walking. The wall text runs the whole length and ties the
+            stations together.</li>
+          <li><span class="nx-mono">iii</span><strong>Out along the north, back along the south.</strong>
+            Stations come in pairs: one on the way out, its twin on the way back, so the return
+            completes what the first pass left out.</li>
+        </ol>
+
+        <!-- WALKTHROUGH (Vimeo): replace the placeholder div with
+             <iframe src="https://player.vimeo.com/video/VIDEO_ID?dnt=1&title=0&byline=0&portrait=0"
+                     title="Walkthrough of the exhibition" allow="autoplay; fullscreen; picture-in-picture"
+                     allowfullscreen loading="lazy"></iframe> -->
+        <div class="nx-video">
+          <div class="nx-ph"><span>Walkthrough video · Vimeo</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 04 User journey — the pinned floor plan ========== -->
+    <section class="nx-row nx-row--journey" id="journey" aria-labelledby="h-journey">
+      <h2 class="nx-label" id="h-journey"><span class="nx-label__num">04</span>User journey</h2>
+
+      <div class="nx-body nx-journey">
+        <!--
+          The plan. Pinned while the stops scroll past.
+          FLOOR PLAN: replace the placeholder div with
+            <img class="nx-plan__img" src="images/napier-plan.png" alt="Floor plan of the hallway with the nine stops numbered">
+          A plan drawn vertically (entrance at the bottom, projection at the top) fits this
+          column best. The dot positions below are placeholders in the right order only. Then move each numbered dot onto its stop: --x is from the left edge,
+          --y from the top, both as a percentage of the plan image.
+        -->
+        <div class="nx-plan" aria-hidden="true">
+          <div class="nx-plan__frame">
+            <div class="nx-plan__img nx-ph"><span>Floor plan</span></div>
+            <span class="nx-dot" data-stop="1" style="--x:50%; --y:94%">1</span>
+            <span class="nx-dot" data-stop="2" style="--x:50%; --y:80%">2</span>
+            <span class="nx-dot" data-stop="3" style="--x:20%; --y:70%">3</span>
+            <span class="nx-dot" data-stop="4" style="--x:80%; --y:60%">4</span>
+            <span class="nx-dot" data-stop="5" style="--x:50%; --y:48%">5</span>
+            <span class="nx-dot" data-stop="6" style="--x:20%; --y:36%">6</span>
+            <span class="nx-dot" data-stop="7" style="--x:50%; --y:14%">7</span>
+            <span class="nx-dot" data-stop="8" style="--x:82%; --y:7%">8</span>
+            <span class="nx-dot" data-stop="9" style="--x:16%; --y:90%">9</span>
+          </div>
+        </div>
+
+        <!-- The nine stops, from Yubo's own list and his full description of the route.
+             The walk back and the exit are folded into stop 9. The small verb beside each
+             number is what the visitor does there; stops 2 and 4 together spell out the
+             rods' sequence, see → touch → learn → do. -->
+        <ol class="nx-stops">
+          <li class="nx-stop" data-stop="1">
+            <p class="nx-stop__num">01<span class="nx-stop__verb">Arrive</span></p>
+            <h3>Entrance</h3>
+            <p>Visitors come in through the door in the west wall, with the reception desk on their left for information and directions. Straight ahead, at the far east end of the hallway, the wall-and-floor projection is already in sight.</p>
+            <figure class="nx-stop__img">
+              <img src="images/napier-render-01-entrance.jpg" alt="Render of the entrance: a white marble reception desk marked Making Calculation Visible, with the long hallway behind it" width="1920" height="1080" loading="lazy">
+            </figure>
+          </li>
+          <li class="nx-stop" data-stop="2">
+            <p class="nx-stop__num">02<span class="nx-stop__verb">See → Touch</span></p>
+            <h3>The real rods</h3>
+            <p>The first piece on the central axis, right in front of the entrance: a 57-inch-square black pedestal printed with enlarged rod cells. In the glass case at its centre, under two spotlights, are the Posner Center's original rods in their original box. Around the case, replica rods lie on a grey grid, to pick up and arrange.</p>
+            <p class="nx-jumps"><a class="nx-jump" href="#p01">Prototype 01 →</a></p>
+            <figure class="nx-stop__img">
+              <img src="images/napier-render-02-rods.jpg" alt="Render of the real-rods platform on the central axis: a glass case on a black pedestal printed with rod numerals and diagonals, replica rods around it" width="1920" height="1080" loading="lazy">
+            </figure>
+          </li>
+          <li class="nx-stop" data-stop="3">
+            <p class="nx-stop__num">03<span class="nx-stop__verb">Meet</span></p>
+            <h3>Napier's portrait</h3>
+            <p>In a recess in the north wall, just behind the rods: Napier's 1616 portrait on a dark wall between walnut columns. Step onto the footprints marked STAND HERE and a sensor wakes the projection on either side — who he was, what he made. Only an introduction: the conversation is saved for the end.</p>
+            <figure class="nx-stop__img">
+              <img src="images/napier-render-03-portrait.jpg" alt="Render of Napier's portrait on a dark wall between walnut columns, text projected on either side and footprints on the floor in front" width="1920" height="1080" loading="lazy">
+            </figure>
+          </li>
+          <li class="nx-stop" data-stop="4">
+            <p class="nx-stop__num">04<span class="nx-stop__verb">Learn → Do</span></p>
+            <h3>Rod stations</h3>
+            <p>Four 38-inch black pillars, two on each wall, each shaped as the top two cells of a giant rod. A problem appears — three digits times one. Slot the matching rods into the tray, the multiplier's row lights up, and adding along the diagonals gives the answer. Press NEW for another problem; hold it to see the answer. With the two stops before it, this completes the rods' sequence: see, touch, learn, do.</p>
+            <p class="nx-jumps"><a class="nx-jump" href="#p02">Prototype 02 →</a></p>
+            <figure class="nx-stop__img">
+              <img src="images/napier-render-04-stations.jpg" alt="Render of the rod stations: black pillars along the wall, each printed as the top of a giant rod, under a panel explaining how to use the rods" width="1920" height="1080" loading="lazy">
+            </figure>
+          </li>
+          <li class="nx-stop" data-stop="5">
+            <p class="nx-stop__num">05<span class="nx-stop__verb">Discover</span></p>
+            <h3><em>Rabdologia</em></h3>
+            <p>The second piece on the central axis, between the north and south doors: the original book under glass. Replica pages sit in slots on the table, bookmarked in three colours — red for the rods, blue for the promptuary, green for location arithmetic. On the west side a large blank book takes a projection; turn its page, a camera notices, and the next method appears. Here the story turns from the rods to the book's two other methods.</p>
+            <figure class="nx-stop__img">
+              <img src="images/napier-render-05-book.jpg" alt="Render of the book platform: the original Rabdologia in a glass case on the central axis, replica pages with coloured bookmarks around it" width="1920" height="1080" loading="lazy">
+            </figure>
+          </li>
+          <li class="nx-stop" data-stop="6">
+            <p class="nx-stop__num">06<span class="nx-stop__verb">Use</span></p>
+            <h3>The multiplication promptuary</h3>
+            <p>Four stations, two on each wall, each screen showing a five-digit number board. Pull a black mask marked ×1 to ×9 from the box on the wall above, lay it over a row, and its windows show only the digits that matter: add along the slant, and there is the product. Faster than the rods, and no rules to learn.</p>
+            <figure class="nx-stop__img">
+              <img src="images/napier-render-06-promptuary.jpg" alt="Render of the promptuary stations against the wall, mask boxes above them and panels explaining the second method" width="1920" height="1080" loading="lazy">
+            </figure>
+          </li>
+          <li class="nx-stop" data-stop="7">
+            <p class="nx-stop__num">07<span class="nx-stop__verb">Play</span></p>
+            <h3>Location arithmetic</h3>
+            <p>At the far east end, facing the entrance. An L-shaped grid is projected on the floor and the wall does the arithmetic: standing on a square places a counter, staying on one switches it, and stepping on START runs the calculation. One person can play; several are better. A quick run first, then visitors stop there or step into explain mode. The exhibition's high point.</p>
+            <p class="nx-jumps"><a class="nx-jump" href="#p03">Prototype 03 →</a></p>
+            <figure class="nx-stop__img">
+              <img src="images/napier-render-07-projection.jpg" alt="Render of the location-arithmetic projection: a doubling grid on the far wall and an L-shaped grid with a START square on the floor" width="1920" height="1080" loading="lazy">
+            </figure>
+          </li>
+          <li class="nx-stop" data-stop="8">
+            <p class="nx-stop__num">08<span class="nx-stop__verb">Talk</span></p>
+            <h3>Talk to Napier</h3>
+            <p>In the south-west corner of the waiting area beside the projection, so people waiting for the floor game can come here first. Two dark walls: Napier's portrait on one, the conversation on the other. Stand on the footprints, then point at one of the three question rods under the portrait for about a second — or raise an open hand and ask out loud. After each answer the rods change to new questions. No keyboard, no touchscreen. The portrait that could only introduce itself at stop 03 finally speaks.</p>
+            <p class="nx-jumps"><a class="nx-jump" href="#p04">Prototype 04 →</a></p>
+            <figure class="nx-stop__img">
+              <img src="images/napier-render-08-ai.jpg" alt="Render of the AI Napier corner: Napier's portrait and the conversation projected on two dark walls, footprints on the floor" width="1920" height="1080" loading="lazy">
+            </figure>
+          </li>
+          <li class="nx-stop" data-stop="9">
+            <p class="nx-stop__num">09<span class="nx-stop__verb">Practice</span></p>
+            <h3>Workshop</h3>
+            <p>Walking back west along the south wall, visitors see the half of each pair of stations they skipped on the way out. Then the workshop: a separate room in the north-west corner with a long table for twelve, a whiteboard and a place to present — for talks and hands-on sessions, to sit down and practise the methods again — before leaving through the west door.</p>
+            <figure class="nx-stop__img">
+              <img src="images/napier-render-09-workshop.jpg" alt="Render of the workshop: a long white marble table with chairs and a whiteboard" width="1920" height="1080" loading="lazy">
+            </figure>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ========== 05 Prototypes ========== -->
+    <section class="nx-row" id="prototypes" aria-labelledby="h-prototypes">
+      <h2 class="nx-label" id="h-prototypes"><span class="nx-label__num">05</span>Prototypes</h2>
+
+      <div class="nx-body">
+        <p class="nx-lead nx-measure">Four prototypes, one for each stop where the visitor's hands or
+          body do the work: the replica rods, the rod stations, the projection and Napier's corner.</p>
+      </div>
+    </section>
+
+    <!-- Each prototype is its own row, so the hairline and the P-number line up with the
+         grid like every other section. The id (#p01…) is what the journey links jump to. -->
+
+    <!-- P01 -->
+    <article class="nx-row nx-proto" id="p01" aria-labelledby="h-p01">
+      <p class="nx-label nx-label--sub"><span class="nx-label__num">P01</span>Stop 02</p>
+      <div class="nx-body">
+        <!-- No video for P01: it is an object, not an interaction, so three photos tell it
+             better — measure, hold, look closely. The CAD model is the 3D viewer further down. -->
+        <div class="nx-photos">
+          <figure>
+            <!-- PHOTO: <img src="images/napier-p01-measure.jpg" alt="…" width="1500" height="1000" loading="lazy"> -->
+            <div class="nx-ph"><span>Photo · measuring the original with calipers</span></div>
+            <figcaption>Measuring the original at the Posner Center</figcaption>
+          </figure>
+          <figure>
+            <!-- PHOTO: <img src="images/napier-p01-hand.jpg" alt="…" width="1500" height="1000" loading="lazy"> -->
+            <div class="nx-ph"><span>Photo · a replica in the hand</span></div>
+            <figcaption>A replica, at full size, in the hand</figcaption>
+          </figure>
+          <figure>
+            <!-- PHOTO: <img src="images/napier-p01-detail.jpg" alt="…" width="1500" height="1000" loading="lazy"> -->
+            <div class="nx-ph"><span>Photo · printed faces up close</span></div>
+            <figcaption>The printed faces, up close</figcaption>
+          </figure>
+        </div>
+        <div class="nx-proto__text">
+          <h3 id="h-p01">1:1 replica rods</h3>
+          <p>I measured the real set with digital calipers, rebuilt it in Fusion 360 and printed
+            it at full size. The replicas let visitors hold what they can otherwise only see
+            behind glass — and showed me how small a tool I was about to turn into a hallway.</p>
+          <p class="nx-mono nx-tools">Digital calipers · Fusion 360 · 3D printing</p>
+        </div>
+
+        <!-- 3D ROD BOX: the viewer from the screens version of Project 2, on my CAD model of the
+             set and with the rods printed as in my 3D-printed replica.
+             Code and model live in napier-exhibition/ (rodbox.js, rod-box.json, three-napier.min.js).
+             napier-exhibition.js loads it only when this block is about to scroll into view. -->
+        <figure class="nx-model">
+          <div class="nx-model__stage" data-rodbox></div>
+          <p class="nx-model__hint" data-rodbox-hint aria-live="polite"></p>
+          <button class="nx-model__toggle" type="button" data-rodbox-toggle hidden>Unpack</button>
+          <figcaption data-rodbox-caption>My CAD model of the set, with the sixteen rods in the order
+            of my printed replica. Unpack it, move any piece around the table, pack it up again.</figcaption>
+        </figure>
+      </div>
+    </article>
+
+    <!-- P02 -->
+    <article class="nx-row nx-proto" id="p02" aria-labelledby="h-p02">
+      <p class="nx-label nx-label--sub"><span class="nx-label__num">P02</span>Stop 04</p>
+      <div class="nx-body">
+        <div class="nx-video"><div class="nx-ph"><span>Prototype 02 video · Vimeo</span></div></div>
+        <!-- One large photo (the same width as the video), then two side by side:
+             what it is → how it knows which rod is which → how it answers. -->
+        <div class="nx-photos nx-photos--feature">
+          <figure>
+            <!-- PHOTO: <img src="images/napier-p02-table.jpg" alt="…" width="1920" height="1080" loading="lazy"> -->
+            <div class="nx-ph"><span>Photo · the whole table, lit</span></div>
+            <figcaption>The whole table: its base is a giant Napier's rod</figcaption>
+          </figure>
+          <figure>
+            <!-- PHOTO: <img src="images/napier-p02-rods.jpg" alt="…" width="1500" height="1000" loading="lazy"> -->
+            <div class="nx-ph"><span>Photo · rods and resistor caps</span></div>
+            <figcaption>Four-sided rods; a resistor in each cap tells the Arduino which face is up</figcaption>
+          </figure>
+          <figure>
+            <!-- PHOTO: <img src="images/napier-p02-lights.jpg" alt="…" width="1500" height="1000" loading="lazy"> -->
+            <div class="nx-ph"><span>Photo · the lit row</span></div>
+            <figcaption>Three rods in place: only the multiplier's row stays lit</figcaption>
+          </figure>
+        </div>
+        <div class="nx-proto__text">
+          <h3 id="h-p02">Napier's rods table</h3>
+          <p>Press the button and the table sets a problem, like 425 × 7. You build the number
+            from real four-sided rods; resistors hidden in each cap tell the Arduino which face
+            is up. Green means right, amber means try again. Then only the multiplier's row stays
+            lit, and you add along its diagonals on the writing board.</p>
+          <p class="nx-mono nx-tools">Start → Select → Place → Feedback → Read → Calculate → Verify</p>
+          <p class="nx-mono nx-tools">Arduino · Encoding resistors + pogo pins · 36-LED matrix · PETG / PLA</p>
+        </div>
+      </div>
+    </article>
+
+    <!-- P03 -->
+    <article class="nx-row nx-proto" id="p03" aria-labelledby="h-p03">
+      <p class="nx-label nx-label--sub"><span class="nx-label__num">P03</span>Stop 07</p>
+      <div class="nx-body">
+        <div class="nx-video"><div class="nx-ph"><span>Prototype 03 video · Vimeo</span></div></div>
+        <!-- Two photos of what the video can't show: how the room is set up, and how it
+             knows where people are standing. -->
+        <div class="nx-photos nx-photos--two">
+          <figure>
+            <!-- PHOTO: <img src="images/napier-p03-calibration.jpg" alt="…" width="1500" height="1000" loading="lazy"> -->
+            <div class="nx-ph"><span>Photo · auto-calibration in the Spatial Lab</span></div>
+            <figcaption>Auto-calibration: one person walks a few squares, and setup that took tens
+              of minutes takes one.</figcaption>
+          </figure>
+          <figure>
+            <!-- PHOTO: <img src="images/napier-p03-zed.jpg" alt="…" width="1500" height="1000" loading="lazy"> -->
+            <div class="nx-ph"><span>Photo · the ZED camera</span></div>
+            <figcaption>The ZED stereo camera, out of the way in a corner, reads where everyone
+              is standing.</figcaption>
+          </figure>
+        </div>
+        <div class="nx-proto__text">
+          <h3 id="h-p03">Location arithmetic</h3>
+          <p>On Napier's board a counter is worth whatever square it sits on, and each square
+            doubles the last. Here the visitor is the counter: stand on a square to place one, stay
+            to switch it, step on START. A ZED stereo camera tucked in a corner tracks where each
+            person stands; the floor takes the input, the wall shows the working — a five-second
+            answer first, then a slow explain mode for anyone who wants to stay.</p>
+          <p class="nx-mono nx-tools">Unity · ZED stereo camera · Projection mapping · Walk-through calibration</p>
+        </div>
+      </div>
+    </article>
+
+    <!-- P04 -->
+    <article class="nx-row nx-proto" id="p04" aria-labelledby="h-p04">
+      <p class="nx-label nx-label--sub"><span class="nx-label__num">P04</span>Stop 08</p>
+      <div class="nx-body">
+        <div class="nx-video"><div class="nx-ph"><span>Prototype 04 video · Vimeo</span></div></div>
+        <div class="nx-proto__text">
+          <h3 id="h-p04">AI Napier</h3>
+          <p>The last corner, as a web page. Point at one of the three question rods under
+            Napier's portrait for about a second and he answers it — or raise an open hand in front
+            of your camera, ask out loud, and lower it to finish. After each answer the rods change
+            to new questions.</p>
+          <p class="nx-mono nx-tools">MediaPipe hand tracking · Voice input · LLM</p>
+          <a class="nx-link" href="napier/" target="_blank" rel="noopener">Try it ↗</a>
+        </div>
+      </div>
+    </article>
+
+    <!-- ========== 06 Reflection ========== -->
+    <section class="nx-row" id="reflection" aria-labelledby="h-reflection">
+      <h2 class="nx-label" id="h-reflection"><span class="nx-label__num">06</span>Reflection</h2>
+
+      <div class="nx-body">
+        <!-- DRAFT copy, condensed from the Medium reflection. Rewrite in your own words. -->
+        <ol class="nx-cols">
+          <li><span class="nx-mono">i</span><strong>Logic first, form follows.</strong>
+            The projection didn't come from Unity. It came from rereading the book and laying
+            its three methods out as one route.</li>
+          <li><span class="nx-mono">ii</span><strong>Technology out of sight.</strong>
+            Screens competed with the objects, and the AI became a help desk. Now the camera
+            hides in a corner, and visitors just stand, or raise a hand.</li>
+          <li><span class="nx-mono">iii</span><strong>Easy to enter, deep if you want.</strong>
+            A five-second answer first, the full working for those who stay — the same idea
+            as the open middle of the hallway.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ========== Closing row ========== -->
+    <section class="nx-row nx-row--end" aria-label="More">
+      <p class="nx-label nx-label--sub"><span class="nx-label__num">—</span>More</p>
+      <div class="nx-body nx-more">
+        <a class="nx-link" href="https://medium.com/@yubozhan/environments-studio-i-39203d7a61a4"
+           target="_blank" rel="noopener">The full process on Medium ↗</a>
+        <a class="nx-link" href="work.html">All work →</a>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer class="footer">
+  <p>Photography: <!-- TODO credits --> —</p>
+  <p>© 2026 Yubo Zhang</p>
+</footer>
+
+<script src="script.js"></script>
+<script src="ask-yubo.js"></script>             <!-- builds the floating chat button + panel -->
+<script src="napier-exhibition.js"></script>
+</body>
+</html>

@@ -269,3 +269,15 @@ Result: the station is driven by hands and voice. `js/gestures.js` (point / palm
 
 Result: two walls on a pure black stage: main wall 1200 units (name, portrait, a listening card beside it, three long bone rods in a tray beneath, 15 : 1) and side wall 720 units (the conversation, the camera view at its foot), with a hairline for the corner. The backend now returns `next`, three short follow-up questions, with every answer (persona: at most 9 words, as the visitor would ask, answerable from the fact sheet); after each answer the old rods slide away and the new ones slide in, topped up from the six prepared questions when needed (and when offline). Tested with the mock AI: pointing at rod 2, the rods changing, speaking, typing, Esc.
 
+## Phase 10 — Projecting it for the demo video (Fri 12/4)
+
+**Prompt 42**
+> I'm about to record a demo video; tell me how to record it.
+
+Result (advice): wake the backend first, `?kiosk=1` full screen, a screen recording with the webcam as picture-in-picture plus a phone on a tripod filming the visitor and the screen, a shot list (the corner render, greeting, pointing at a rod and the rods changing, raising a hand to ask, a follow-up rod, idle reset), speeding up the writing in the edit.
+
+**Prompt 43**
+> If I project it in the Spatial Lab, what about the camera? Put the computer in front? … Could I just put the computer on the floor in front and turn the screen down?
+
+Result: yes; the laptop on the floor (lid tilted back) or an iPhone camera under the projection. Since pointing moves the ring by the hand's position in the camera image, the reach box is now adjustable for a visitor standing further away: `?reach=` and `?reachY=`, or live with `[ ]` and the arrow keys (the camera view draws the box, the address bar keeps the values). The camera now asks for 1280 × 720 (`?lowres=1` for 640 × 360).
+
