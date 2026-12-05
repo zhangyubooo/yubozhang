@@ -22,6 +22,7 @@
 //   · touch: while packed, a vertical swipe scrolls the page (touch-action: pan-y);
 //     once open, a finger drags pieces (touch-action: none)
 //   · it stops drawing whenever it is off screen
+//   · lighter wood, matched to a photo of the real set (see WOOD below)
 //   · Gelasio is loaded explicitly before the rod faces are drawn (see mountRodBox)
 
 import {
@@ -87,14 +88,20 @@ function meshFromPart(part, material) {
 // when it is 0). Canvas 100 × 1000 = the rod's 1 : 10 face.
 const FACE = { band: 58, cell: (1000 - 58) / 9 };
 // Rods, tray and index are all the box's wood, printed in dark ink.
-const WOOD = 0x9a6a3e, PAPER = "#9a6a3e", INK = "#1c120a";
+// Colours matched to Yubo's photo of the real set at the Posner Center — light pear wood
+// (Dec 2026; the screens version used a darker #9a6a3e). The values are lighter and greyer
+// than the wood looks on screen, because the lights and ACES tone mapping below darken
+// and saturate them: #d8b685 renders as about #b28548, the photo's case is #b48b60.
+const WOOD = 0xd8b685, PAPER = "#d8b685", INK = "#1c120a";
+const LID_WOOD = 0xc99c66;     // the lid, a shade darker, as on the real set
+const ROD_PAPER = "#c4945f";   // the rods' printed faces, a little warmer than the case
 const FONT = (px) => `${px}px Georgia, Gelasio, serif`;
 
-function faceCanvas(width) {
+function faceCanvas(width, paper = PAPER) {
   const c = document.createElement("canvas");
   c.width = width; c.height = 1000;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, width, 1000);
+  ctx.fillStyle = paper; ctx.fillRect(0, 0, width, 1000);
   ctx.strokeStyle = INK; ctx.fillStyle = INK; ctx.lineWidth = 2.5;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const rule = (y) => { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); };
@@ -109,7 +116,7 @@ function texture(c) {
 }
 
 function rodFace(d) {
-  const { c, ctx, rule } = faceCanvas(100);
+  const { c, ctx, rule } = faceCanvas(100, ROD_PAPER);
   ctx.font = FONT(66);
   ctx.fillText(String(d), 50, FACE.band + FACE.cell / 2 + 4);
   for (let r = 2; r <= 9; r++) {
@@ -170,7 +177,7 @@ function buildScene(model) {
   const plain = new MeshStandardMaterial({ color: WOOD, roughness: 0.7 });
 
   const caseMesh = meshFromPart(model.parts.case, wood(WOOD));
-  const lid = meshFromPart(model.parts.lid, wood(0xa8763f));
+  const lid = meshFromPart(model.parts.lid, wood(LID_WOOD));
   const tray = new Group();
   tray.add(meshFromPart(model.parts.tray, wood(WOOD)));
   // Printed on the tray's lips (they stand 3.75 mm above the tray's centre): the index
