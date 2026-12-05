@@ -190,12 +190,13 @@ export class UI {
   }
 
   // ---- Magic Capture results ----
-  picker(picks, onDone) {
+  picker(picks, onDone, { enhanced = null } = {}) {
     const box = this.openModal(`
       <div class="card-app">MAGIC CAPTURE</div>
       <h2 class="card-title">Gemini picked your 5 best shots</h2>
+      ${enhanced ? `<div class="enhance"><span>✦ Zoom Enhance · the tag</span><img src="${enhanced}"></div>` : ''}
       <div class="picks">${picks.map((p, i) => `<img class="${i === 0 ? 'best' : ''}" src="${p.url}">`).join('')}</div>
-      <div class="card-body">Saved to Photos. Open Photos (G) and click a shot to zoom in.</div>
+      <div class="card-body">${enhanced ? 'The enhanced close-up and all 5 shots are saved to Photos (G).' : 'Saved to Photos. Open Photos (G) and click a shot to zoom in.'}</div>
       <div class="card-actions"><button class="primary" id="pkOk">Save all</button></div>`, { wide: true });
     // the "best" class is on the img; wrap for the label
     const best = box.querySelector('img.best');

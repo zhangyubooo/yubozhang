@@ -177,8 +177,8 @@ E.inShot = (obj, { maxDist = 6, margin = 0.7, los = true, force = false, cam = E
 // Take the picture the phone sees (rear or front camera) as a JPEG, optionally blurred.
 // Renders full-screen through the same post chain, then crops to the phone's screen shape.
 const snapCanvas = document.createElement('canvas');
-E.snapshot = ({ w = 960, filter = '' } = {}) => {
-  const cam = E.shotCam();
+E.snapshot = ({ w = 960, filter = '', cam: camOverride = null } = {}) => {
+  const cam = camOverride || E.shotCam();
   if (cam === phoneCam) E.syncPhoneCam();
   const src = renderer.domElement, Ac = src.width / src.height, As = SCREEN_ASPECT;
   const fov0 = cam.fov, a0 = cam.aspect;

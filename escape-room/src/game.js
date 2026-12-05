@@ -484,10 +484,13 @@ export class Game {
     const best = picks[0];
     const success = !this.hasCode && best && best.inFrame && best.facing > 0.9;
     picks.forEach((p, i) => this.addPhoto(p.url, i === 0 && success ? 'Present tag (Magic Capture)' : 'Magic Capture'));
+    // Zoom Enhance: on a good capture, Gemini also makes a sharp close-up of the tag
+    const enhanced = success ? this.zoomEnhance() : null;
+    if (enhanced) this.addPhoto(enhanced, 'Zoom Enhance · present tag');
     this.ui.picker(picks, () => {
       if (success) {
         this.hasCode = true;
-        this.ui.notify('Photos', 'Got it — the tag is perfectly sharp. Open Photos (G) and zoom in to read it.');
+        this.ui.notify('Photos', 'Zoom Enhance sharpened the tag — it shows Sam\'s two guesses at the word lock. It\'s saved in Photos (G).');
         if (this.step === 2) {
           this.enterStep(3);
           setTimeout(() => this.ui.toast('Something rustled in the bushes…'), 2500);
@@ -495,7 +498,17 @@ export class Game {
       } else if (!this.hasCode && this.step >= 2 && r.frames.some((f) => f.inFrame)) {
         this.ui.notify('Proactive Assistance', 'Close! Zoom in (wheel) and keep the present in the middle of the frame while it records.');
       }
-    });
+    }, { enhanced });
+  }
+
+  // sharp, high-resolution close-up of the present's tag, rendered square-on (Zoom Enhance)
+  zoomEnhance() {
+    const { E } = this, tag = this.tag;
+    tag.updateWorldMatrix(true, false);
+    const c = tag.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).transformDirection(tag.matrixWorld);
+    const cam = new THREE.PerspectiveCamera(16, 2, 0.02, 20);
+    cam.position.copy(c).addScaledVector(n, 0.95); cam.up.set(0, 1, 0); cam.lookAt(c); cam.updateMatrixWorld();
+    return E.snapshot({ w: 1400, cam });
   }
 
   selfie() {
